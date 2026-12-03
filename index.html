@@ -3421,19 +3421,17 @@ window.initCataclysmFull = function() {
   document.getElementById('btn-close-pdf').onclick = () => togglePDF(false);
 })();
 </script>
-<!-- FIX DEFINITIVO MOBILE V4: ALTURA REAL NO ANDROID + LIVRO COMPATÍVEL -->
+<!-- FIX DEFINITIVO MOBILE V5: FORÇA EXIBIÇÃO DO CHAT E SALA + REMOVE DUPLICADOS -->
 <style>
   @media (max-width: 900px) {
     html, body {
       width: 100vw !important;
       height: 100dvh !important;
-      max-height: 100dvh !important;
       margin: 0 !important;
       padding: 0 !important;
       overflow: hidden !important;
       display: flex !important;
       flex-direction: column !important;
-      position: static !important;
     }
 
     header {
@@ -3453,22 +3451,20 @@ window.initCataclysmFull = function() {
       font-size: 0.75rem !important;
     }
 
-    /* Container central com altura real garantida (flex: 1) */
-    #mob-stage-v4 {
+    /* Container central visível */
+    #mob-stage-v5 {
       flex: 1 1 auto !important;
       min-height: 0 !important;
-      height: 100% !important;
       width: 100% !important;
       display: flex !important;
       flex-direction: column !important;
       overflow: hidden !important;
-      position: static !important;
     }
 
-    /* Esconde as abas inativas */
-    .mob-col-v4 {
+    /* Esconde todas as colunas por padrão */
+    #mob-stage-v5 > div,
+    .mob-col-v5 {
       display: none !important;
-      position: static !important;
       width: 100% !important;
       max-width: 100% !important;
       height: 100% !important;
@@ -3478,25 +3474,30 @@ window.initCataclysmFull = function() {
       box-sizing: border-box !important;
     }
 
-    /* Aba ativa ocupa 100% da altura visível */
-    .mob-col-v4.active-v4 {
+    /* Mostra a aba ativa com força total */
+    #mob-stage-v5 > div.active-v5,
+    .mob-col-v5.active-v5 {
       display: flex !important;
       flex-direction: column !important;
     }
 
-    /* Rolagem normal para Ficha e Sala */
-    .mob-scroll-v4.active-v4 {
+    /* Rolagem para Ficha e Sala */
+    .mob-scroll-v5.active-v5 {
       overflow-y: auto !important;
       -webkit-overflow-scrolling: touch !important;
-      padding: 10px 10px 25px 10px !important;
+      padding: 10px 10px 30px 10px !important;
     }
 
-    /* Layout exclusivo da Aba Chat no Celular */
-    .mob-chat-v4.active-v4 {
+    /* Força exibição de todos os elementos internos do Chat */
+    .mob-chat-v5.active-v5 {
       padding: 0 !important;
       overflow: hidden !important;
     }
-    .mob-chat-v4 #messages {
+    .mob-chat-v5.active-v5 #turn-banner {
+      display: flex !important;
+      flex: 0 0 auto !important;
+    }
+    .mob-chat-v5.active-v5 #messages {
       display: flex !important;
       flex-direction: column !important;
       flex: 1 1 auto !important;
@@ -3505,7 +3506,7 @@ window.initCataclysmFull = function() {
       -webkit-overflow-scrolling: touch !important;
       padding: 10px !important;
     }
-    .mob-chat-v4 #rp-mode-bar {
+    .mob-chat-v5.active-v5 #rp-mode-bar {
       display: flex !important;
       flex: 0 0 auto !important;
       overflow-x: auto !important;
@@ -3513,29 +3514,29 @@ window.initCataclysmFull = function() {
       gap: 5px !important;
       background: #0d0d10 !important;
     }
-    .mob-chat-v4 .rp-btn {
-      flex: 0 0 auto !important;
-      padding: 6px 9px !important;
-      font-size: 0.76rem !important;
-    }
-    .mob-chat-v4 .chat-input-bar {
+    .mob-chat-v5.active-v5 .chat-input-bar {
       display: flex !important;
       flex: 0 0 auto !important;
       padding: 6px !important;
       gap: 6px !important;
       background: #121216 !important;
     }
-    .mob-chat-v4 .chat-input-bar input {
+    .mob-chat-v5.active-v5 .chat-input-bar input {
+      display: block !important;
       flex: 1 !important;
       font-size: 16px !important;
       padding: 9px !important;
     }
-    .mob-chat-v4 .chat-input-bar button {
+    .mob-chat-v5.active-v5 .chat-input-bar button {
+      display: inline-block !important;
       padding: 9px 14px !important;
     }
 
-    /* Barra inferior fixa sem cortar */
-    #mob-bar-v4 {
+    /* Esconde o leitor iframe interno no celular para não tampar o chat */
+    #cat-pdf-viewer { display: none !important; }
+
+    /* Barra inferior fixa */
+    #mob-bar-v5 {
       display: grid !important;
       grid-template-columns: 1fr 1fr 1fr !important;
       flex: 0 0 52px !important;
@@ -3545,7 +3546,7 @@ window.initCataclysmFull = function() {
       border-top: 1px solid #3f3f46 !important;
       z-index: 999999 !important;
     }
-    .mob-btn-v4 {
+    .mob-btn-v5 {
       background: transparent !important;
       border: none !important;
       border-right: 1px solid #27272a !important;
@@ -3554,7 +3555,7 @@ window.initCataclysmFull = function() {
       font-size: 0.85rem !important;
       font-weight: bold !important;
     }
-    .mob-btn-v4.active {
+    .mob-btn-v5.active {
       background: #1c1c21 !important;
       color: #ffffff !important;
       border-top: 2px solid #ffffff !important;
@@ -3562,40 +3563,64 @@ window.initCataclysmFull = function() {
   }
 
   @media (min-width: 901px) {
-    #mob-bar-v4 { display: none !important; }
+    #mob-bar-v5 { display: none !important; }
   }
 </style>
 
 <script>
 (function() {
-  // 1. Remove barras antigas duplicadas
-  document.querySelectorAll('#mobile-nav-bar, #app-bottom-nav, #mob-fixed-navbar, #mob-bar-v3, #mob-bar-v4').forEach(e => e.remove());
-
-  // 2. Identifica diretamente as 3 áreas pelo conteúdo real
-  const colSheet = document.getElementById('cat-sheet')?.parentElement || document.querySelector('.workspace > .col:first-child');
-  const colChat  = document.getElementById('messages')?.parentElement || document.querySelector('.chat-col');
-  const colGM    = document.getElementById('gm-panel') || document.getElementById('players-list')?.closest('.col, div[class*="col"]');
-  const stage    = colChat?.parentElement;
-
-  if (!stage || !colChat || !colSheet) return;
-  stage.id = 'mob-stage-v4';
-
-  // Limpa classes antigas que travavam a altura
-  [colSheet, colChat, colGM].forEach(c => {
-    if (!c) return;
-    c.classList.remove('mob-panel-target', 'mob-panel-chat', 'mob-visible', 'mob-view', 'mob-view-chat', 'mob-show', 'mob-active', 'mobile-tab-active');
-    c.classList.add('mob-col-v4');
+  // 1. Remove botões duplicados no cabeçalho (mantém só 1 Livro PDF e 1 Som)
+  const seen = new Set();
+  document.querySelectorAll('header button').forEach(btn => {
+    const label = btn.innerText.trim();
+    if (seen.has(label)) {
+      btn.remove();
+    } else {
+      seen.add(label);
+    }
   });
 
-  colSheet.classList.add('mob-scroll-v4');
-  colChat.classList.add('mob-chat-v4', 'active-v4'); // Inicia direto no Chat visível!
-  if (colGM) colGM.classList.add('mob-scroll-v4');
+  // 2. Remove barras inferiores antigas
+  document.querySelectorAll('#mobile-nav-bar, #app-bottom-nav, #mob-fixed-navbar, #mob-bar-v3, #mob-bar-v4, #mob-bar-v5').forEach(e => e.remove());
 
-  // 3. No Celular, faz o botão do Livro abrir o PDF nativamente (evita tela branca do iframe no Android)
+  // 3. Mapeia as 3 colunas principais e limpa estilos inline antigos (como display:none)
+  const msgEl = document.getElementById('messages');
+  const colChat = msgEl ? msgEl.closest('.chat-col, #mob-stage-v4 > div, .workspace > div') || msgEl.parentElement : null;
+  const stage = colChat ? colChat.parentElement : null;
+
+  if (!stage || !colChat) return;
+  stage.id = 'mob-stage-v5';
+
+  const colSheet = stage.children[0];
+  const colGM = stage.children[2] || document.getElementById('gm-panel');
+
+  [colSheet, colChat, colGM].forEach(c => {
+    if (!c) return;
+    c.style.display = '';
+    c.className = c.className.replace(/mob-\S+|active-\S+/g, '').trim();
+    c.classList.add('mob-col-v5');
+  });
+
+  if (colSheet) colSheet.classList.add('mob-scroll-v5');
+  colChat.classList.add('mob-chat-v5', 'active-v5');
+  if (colGM) {
+    colGM.style.display = '';
+    colGM.classList.add('mob-scroll-v5');
+  }
+
+  // Garante que as áreas internas do chat não estejam travadas com display:none
+  ['messages', 'rp-mode-bar'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = '';
+  });
+  const inpBar = document.querySelector('.chat-input-bar');
+  if (inpBar) inpBar.style.display = '';
+
+  // 4. Botão do Livro abre PDF nativo no celular
   const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth <= 900;
   if (isMobile) {
     document.querySelectorAll('header button').forEach(btn => {
-      if (btn.innerText.includes('Livro') || btn.innerText.includes('Voltar ao Chat')) {
+      if (btn.innerText.includes('Livro')) {
         btn.innerText = '📖 Livro PDF';
         btn.onclick = (e) => {
           e.stopImmediatePropagation();
@@ -3605,25 +3630,25 @@ window.initCataclysmFull = function() {
     });
   }
 
-  // 4. Cria a barra inferior limpa de 3 abas
+  // 5. Cria a barra inferior de 3 abas
   const nav = document.createElement('div');
-  nav.id = 'mob-bar-v4';
+  nav.id = 'mob-bar-v5';
   nav.innerHTML = `
-    <button type="button" class="mob-btn-v4 active" data-v="chat">💬 Chat</button>
-    <button type="button" class="mob-btn-v4" data-v="sheet">📜 Ficha</button>
-    <button type="button" class="mob-btn-v4" data-v="gm">👥 Sala</button>
+    <button type="button" class="mob-btn-v5 active" data-v="chat">💬 Chat</button>
+    <button type="button" class="mob-btn-v5" data-v="sheet">📜 Ficha</button>
+    <button type="button" class="mob-btn-v5" data-v="gm">👥 Sala</button>
   `;
   document.body.appendChild(nav);
 
-  nav.querySelectorAll('.mob-btn-v4').forEach(btn => {
+  nav.querySelectorAll('.mob-btn-v5').forEach(btn => {
     btn.onclick = () => {
-      nav.querySelectorAll('.mob-btn-v4').forEach(x => x.classList.remove('active'));
+      nav.querySelectorAll('.mob-btn-v5').forEach(x => x.classList.remove('active'));
       btn.classList.add('active');
-      [colSheet, colChat, colGM].forEach(c => { if (c) c.classList.remove('active-v4'); });
+      [colSheet, colChat, colGM].forEach(c => { if (c) c.classList.remove('active-v5'); });
       const target = btn.getAttribute('data-v');
-      if (target === 'chat') colChat.classList.add('active-v4');
-      if (target === 'sheet') colSheet.classList.add('active-v4');
-      if (target === 'gm' && colGM) colGM.classList.add('active-v4');
+      if (target === 'chat' && colChat) colChat.classList.add('active-v5');
+      if (target === 'sheet' && colSheet) colSheet.classList.add('active-v5');
+      if (target === 'gm' && colGM) colGM.classList.add('active-v5');
     };
   });
 })();

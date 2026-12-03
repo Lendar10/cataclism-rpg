@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shadow Slave — Mesa Chat RPG</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -100,7 +101,7 @@
 
   <header>
     <div><strong style="color:#f4f4f5">SHADOW SLAVE</strong> — Mesa Narrativa</div>
-    <div style="display:flex; align-items:center; gap:12px; font-size:0.8rem;">
+    <div class="header-actions" style="display:flex; align-items:center; gap:12px; font-size:0.8rem;">
       <button id="sound-toggle-btn" class="sec" onclick="toggleSound()" style="padding:2px 8px; font-size:0.75rem;">🔊 Som: ON</button>
       <span>Status: <strong id="global-status" style="color:#a1a1aa">Offline</strong></span>
       <span>Sala: <strong id="room-display" style="color:#f4f4f5; user-select:all">Offline</strong></span>
@@ -128,7 +129,7 @@
     </div>
   </div>
 
-  <div class="workspace">
+  <div class="workspace" data-mtab="chat">
     <!-- COLUNA 1: FICHA DO PERSONAGEM (COMPACTA, 340px, BORDER-BOX) -->
     <div class="sheet-col">
       <div class="sec-title">Soul Core & Rank</div>
@@ -355,6 +356,13 @@
       </div>
     </div>
   </div>
+
+  <!-- Barra de abas (só aparece no celular, ver @media no fim do arquivo) -->
+  <nav id="mobile-nav" aria-label="Navegação">
+    <button type="button" data-tab="chat" class="active">💬 Chat</button>
+    <button type="button" data-tab="sheet">📜 Ficha</button>
+    <button type="button" data-tab="gm">👥 Sala / Mestre</button>
+  </nav>
 
   <!-- PeerJS CDN Correto -->
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
@@ -1546,8 +1554,6 @@ function renderEchos() {
   });
 }
 </script>
-</body>
-</html>
 <!-- MODOS DE ESCRITA DO CHAT (FALA, AÇÃO, PENSAMENTO, OFF-RP) -->
 <style>
   #rp-mode-bar {
@@ -2047,7 +2053,7 @@ function renderEchos() {
 <script>
 (function() {
   // ================= 1. GERADOR DE SONS (WEB AUDIO API) =================
-  let soundEnabled = true;
+  // soundEnabled é o global do script principal (botão único "Som" do cabeçalho)
   let audioCtx = null;
 
   function playTone(type) {
@@ -2091,22 +2097,6 @@ function renderEchos() {
         osc.start(now); osc.stop(now + 0.09);
       }
     } catch (e) {}
-  }
-
-  // Botão Som ON/OFF no cabeçalho
-  const headerActions = document.querySelector('.header-actions') || document.querySelector('header');
-  if (headerActions) {
-    const sBtn = document.createElement('button');
-    sBtn.id = 'sound-toggle-btn';
-    sBtn.type = 'button';
-    sBtn.className = 'sec';
-    sBtn.innerText = '🔊 Som: ON';
-    sBtn.onclick = () => {
-      soundEnabled = !soundEnabled;
-      sBtn.innerText = soundEnabled ? '🔊 Som: ON' : '🔇 Som: OFF';
-      if (soundEnabled) playTone('msg');
-    };
-    headerActions.insertBefore(sBtn, headerActions.firstChild);
   }
 
   // ================= 2. FOTO DE PERFIL (AVATAR) =================
@@ -2529,475 +2519,12 @@ function renderEchos() {
   };
 })();
 </script>
-<!-- MÓDULO: LAYOUT RESPONSIVO PARA CELULAR + BALÃO DE CENA COMPACTO -->
+<!-- AJUSTE VISUAL: BALÕES DE CENA / NPC -->
 <style>
-  /* 1. Ajuste no PC: balões de cena/NPC um pouco menores e mais limpos */
-  .msg.npc {
-    max-width: 340px !important;
-    padding: 8px 12px !important;
-    font-size: 0.88rem !important;
-  }
-  .npc-img {
-    max-height: 280px !important;
-  }
-
-  /* Barra de navegação inferior (escondida no PC, visível só no Celular) */
-  #mobile-nav-bar {
-    display: none;
-  }
-
-  /* 2. Regras exclusivas para tela de Celular (até 768px) */
-  @media (max-width: 768px) {
-    body {
-      height: 100dvh !important;
-      overflow: hidden !important;
-    }
-
-    header {
-      padding: 6px 10px !important;
-      font-size: 0.8rem !important;
-      flex-wrap: wrap;
-    }
-    .header-actions button {
-      padding: 4px 7px !important;
-      font-size: 0.72rem !important;
-    }
-
-    /* Transforma as 3 colunas em abas de tela cheia no celular */
-    .workspace {
-      display: flex !important;
-      flex-direction: column !important;
-      height: calc(100dvh - 92px) !important;
-      width: 100% !important;
-    }
-
-    .workspace > .col,
-    .workspace > .chat-col,
-    #gm-panel {
-      display: none !important;
-      width: 100% !important;
-      max-width: 100% !important;
-      height: 100% !important;
-      border: none !important;
-      padding: 10px !important;
-    }
-
-    /* Mostra apenas a aba selecionada no celular */
-    .workspace > .mobile-tab-active {
-      display: flex !important;
-    }
-
-    /* Deixa os botões de Fala/Ação e a barra de digitar fáceis de tocar */
-    #rp-mode-bar {
-      padding: 4px 6px !important;
-      gap: 4px !important;
-      overflow-x: auto;
-      flex-wrap: nowrap !important;
-    }
-    .rp-btn {
-      padding: 5px 8px !important;
-      font-size: 0.72rem !important;
-      white-space: nowrap;
-    }
-    .chat-input-bar {
-      padding: 6px !important;
-      gap: 6px !important;
-    }
-    .chat-input-bar input {
-      font-size: 16px !important; /* Evita zoom automático do celular ao digitar */
-      padding: 8px !important;
-    }
-    .chat-input-bar button {
-      padding: 8px 14px !important;
-    }
-
-    .msg {
-      max-width: 90% !important;
-    }
-    .msg.npc {
-      max-width: 92% !important;
-    }
-
-    /* Janela de música começa no topo direito no celular para não tampar o teclado */
-    #draggable-music-win {
-      top: 48px !important;
-      left: auto !important;
-      right: 8px !important;
-      width: 190px !important;
-    }
-
-    /* Barra fixa no rodapé do celular para trocar de tela */
-    #mobile-nav-bar {
-      display: grid !important;
-      grid-template-columns: 1fr 1fr 1fr;
-      height: 46px;
-      background: #0c0c0c;
-      border-top: 1px solid #27272a;
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      z-index: 9997;
-    }
-    .mob-tab-btn {
-      background: transparent !important;
-      border: none !important;
-      border-right: 1px solid #1f1f22 !important;
-      border-radius: 0 !important;
-      color: #a1a1aa !important;
-      font-size: 0.82rem !important;
-      padding: 0 !important;
-    }
-    .mob-tab-btn.active {
-      background: #18181b !important;
-      color: #f4f4f5 !important;
-      border-top: 2px solid #f4f4f5 !important;
-    }
-  }
+  .msg.npc { max-width: 340px !important; padding: 8px 12px !important; font-size: 0.88rem !important; }
+  .npc-img { max-height: 280px !important; }
 </style>
 
-<script>
-(function() {
-  const sheetCol = document.querySelector('.workspace > .col:first-child');
-  const chatCol = document.querySelector('.workspace > .chat-col');
-  const gmCol = document.getElementById('gm-panel');
-  if (!sheetCol || !chatCol || !gmCol) return;
-
-  // Define o Chat como tela inicial no celular
-  chatCol.classList.add('mobile-tab-active');
-
-  // Cria a barra de navegação inferior para celular
-  const nav = document.createElement('div');
-  nav.id = 'mobile-nav-bar';
-  nav.innerHTML = `
-    <button type="button" class="mob-tab-btn active" data-target="chat">💬 Chat</button>
-    <button type="button" class="mob-tab-btn" data-target="sheet">📜 Ficha</button>
-    <button type="button" class="mob-tab-btn" data-target="gm">👥 Sala / Mestre</button>
-  `;
-  document.body.appendChild(nav);
-
-  nav.querySelectorAll('.mob-tab-btn').forEach(btn => {
-    btn.onclick = () => {
-      nav.querySelectorAll('.mob-tab-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      [sheetCol, chatCol, gmCol].forEach(el => el.classList.remove('mobile-tab-active'));
-      const target = btn.getAttribute('data-target');
-      if (target === 'chat') chatCol.classList.add('mobile-tab-active');
-      else if (target === 'sheet') sheetCol.classList.add('mobile-tab-active');
-      else if (target === 'gm') gmCol.classList.add('mobile-tab-active');
-    };
-  });
-})();
-</script>
-<!-- FIX VIEWPORT + MODO APP NO CELULAR -->
-<style>
-  @media (max-width: 850px) {
-    html, body {
-      width: 100vw !important;
-      height: 100dvh !important;
-      overflow: hidden !important;
-      position: fixed !important;
-      inset: 0 !important;
-    }
-
-    header {
-      padding: 6px 10px !important;
-      min-height: 44px !important;
-    }
-
-    .workspace {
-      display: block !important;
-      position: relative !important;
-      width: 100vw !important;
-      height: calc(100dvh - 96px) !important;
-      overflow: hidden !important;
-    }
-
-    .workspace > .col,
-    .workspace > .chat-col,
-    #gm-panel {
-      display: none !important;
-      position: absolute !important;
-      inset: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
-      overflow-y: auto !important;
-      padding: 10px !important;
-    }
-
-    .workspace > .mobile-tab-active {
-      display: flex !important;
-      flex-direction: column !important;
-    }
-
-    #mobile-nav-bar {
-      display: grid !important;
-      grid-template-columns: 1fr 1fr 1fr !important;
-      position: fixed !important;
-      bottom: 0 !important;
-      left: 0 !important;
-      right: 0 !important;
-      height: 48px !important;
-      background: #0a0a0c !important;
-      border-top: 1px solid #3f3f46 !important;
-      z-index: 99999 !important;
-    }
-  }
-</style>
-
-<script>
-(function() {
-  // 1. Injeta a tag viewport no <head> para o celular parar de fingir que é um monitor de PC
-  let vp = document.querySelector('meta[name="viewport"]');
-  if (!vp) {
-    vp = document.createElement('meta');
-    vp.name = 'viewport';
-    document.head.appendChild(vp);
-  }
-  vp.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
-
-  // 2. Garante que a barra inferior de abas exista e funcione
-  const sheetCol = document.querySelector('.workspace > .col:first-child');
-  const chatCol = document.querySelector('.workspace > .chat-col');
-  const gmCol = document.getElementById('gm-panel');
-  if (!sheetCol || !chatCol || !gmCol) return;
-
-  if (!document.querySelector('.mobile-tab-active')) {
-    chatCol.classList.add('mobile-tab-active');
-  }
-
-  if (!document.getElementById('mobile-nav-bar')) {
-    const nav = document.createElement('div');
-    nav.id = 'mobile-nav-bar';
-    nav.innerHTML = `
-      <button type="button" class="mob-tab-btn active" data-target="chat">💬 Chat</button>
-      <button type="button" class="mob-tab-btn" data-target="sheet">📜 Ficha</button>
-      <button type="button" class="mob-tab-btn" data-target="gm">👥 Sala / Mestre</button>
-    `;
-    document.body.appendChild(nav);
-
-    nav.querySelectorAll('.mob-tab-btn').forEach(btn => {
-      btn.onclick = () => {
-        nav.querySelectorAll('.mob-tab-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        [sheetCol, chatCol, gmCol].forEach(el => el.classList.remove('mobile-tab-active'));
-        const t = btn.getAttribute('data-target');
-        if (t === 'chat') chatCol.classList.add('mobile-tab-active');
-        else if (t === 'sheet') sheetCol.classList.add('mobile-tab-active');
-        else if (t === 'gm') gmCol.classList.add('mobile-tab-active');
-      };
-    });
-  }
-})();
-</script>
-<!-- MÓDULO DEFINITIVO: DETECÇÃO DE CELULAR E LAYOUT 100% MOBILE -->
-<style>
-  /* Estilo aplicado AUTOMATICAMENTE quando detectado Celular */
-  body.is-mobile,
-  body.is-mobile html {
-    width: 100% !important;
-    height: 100dvh !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    display: flex !important;
-    flex-direction: column !important;
-  }
-
-  /* Tela de Login adaptada para dedo no celular */
-  body.is-mobile .login-box,
-  body.is-mobile .box {
-    width: 92% !important;
-    max-width: 380px !important;
-    padding: 20px !important;
-  }
-  body.is-mobile .login-box input,
-  body.is-mobile .login-box button {
-    font-size: 16px !important;
-    padding: 12px !important;
-  }
-
-  /* Cabeçalho compacto no topo */
-  body.is-mobile header {
-    flex-shrink: 0 !important;
-    padding: 8px 10px !important;
-    font-size: 0.78rem !important;
-    flex-wrap: wrap !important;
-    gap: 6px !important;
-  }
-  body.is-mobile .header-actions {
-    width: 100% !important;
-    justify-content: space-between !important;
-  }
-  body.is-mobile .header-actions button {
-    padding: 5px 8px !important;
-    font-size: 0.72rem !important;
-  }
-
-  /* Área principal ocupa exatamente o espaço entre o topo e o menu inferior */
-  body.is-mobile .workspace {
-    flex: 1 !important;
-    display: block !important;
-    position: relative !important;
-    width: 100% !important;
-    height: auto !important;
-    overflow: hidden !important;
-  }
-
-  /* Esconde todas as colunas por padrão no celular */
-  body.is-mobile .workspace > .col,
-  body.is-mobile .workspace > .chat-col,
-  body.is-mobile #gm-panel {
-    display: none !important;
-    position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    height: 100% !important;
-    border: none !important;
-    padding: 10px !important;
-    overflow-y: auto !important;
-  }
-
-  /* Exibe apenas a aba ativa em tela cheia */
-  body.is-mobile .workspace > .mob-active {
-    display: flex !important;
-    flex-direction: column !important;
-  }
-
-  /* Ajustes do Chat no Celular */
-  body.is-mobile #messages {
-    padding: 10px !important;
-    gap: 8px !important;
-  }
-  body.is-mobile .msg,
-  body.is-mobile .msg.npc {
-    max-width: 92% !important;
-    font-size: 0.92rem !important;
-  }
-
-  /* Barra de modos (Fala/Ação) e caixa de digitar fáceis de tocar */
-  body.is-mobile #rp-mode-bar {
-    padding: 5px !important;
-    gap: 5px !important;
-    overflow-x: auto !important;
-    flex-shrink: 0 !important;
-  }
-  body.is-mobile .rp-btn {
-    padding: 6px 10px !important;
-    font-size: 0.78rem !important;
-    flex-shrink: 0 !important;
-  }
-  body.is-mobile .chat-input-bar {
-    padding: 8px !important;
-    gap: 6px !important;
-    flex-shrink: 0 !important;
-  }
-  body.is-mobile .chat-input-bar input {
-    font-size: 16px !important;
-    padding: 10px !important;
-  }
-  body.is-mobile .chat-input-bar button {
-    padding: 10px 16px !important;
-    font-size: 0.9rem !important;
-  }
-
-  /* Player de música discreto no topo direito no celular */
-  body.is-mobile #draggable-music-win {
-    top: 85px !important;
-    left: auto !important;
-    right: 8px !important;
-    width: 180px !important;
-  }
-
-  /* Barra Inferior Estilo Aplicativo */
-  #app-bottom-nav {
-    display: none;
-  }
-  body.is-mobile #app-bottom-nav {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr 1fr !important;
-    flex-shrink: 0 !important;
-    height: 52px !important;
-    background: #0d0d0f !important;
-    border-top: 1px solid #3f3f46 !important;
-    z-index: 99999 !important;
-  }
-  .app-nav-item {
-    background: transparent !important;
-    border: none !important;
-    border-right: 1px solid #27272a !important;
-    border-radius: 0 !important;
-    color: #a1a1aa !important;
-    font-size: 0.85rem !important;
-    font-weight: bold !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-  }
-  .app-nav-item.active {
-    background: #1c1c21 !important;
-    color: #ffffff !important;
-    border-top: 2px solid #ffffff !important;
-  }
-</style>
-
-<script>
-(function() {
-  function checkAndApplyMobile() {
-    const isTouchDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    const isSmallScreen = window.innerWidth <= 900;
-
-    if (isTouchDevice || isSmallScreen) {
-      document.body.classList.add('is-mobile');
-    } else {
-      document.body.classList.remove('is-mobile');
-    }
-  }
-
-  // Roda imediatamente e sempre que girar a tela
-  checkAndApplyMobile();
-  window.addEventListener('resize', checkAndApplyMobile);
-
-  // Configura as 3 telas estilo aplicativo
-  const sheetCol = document.querySelector('.workspace > .col:first-child');
-  const chatCol = document.querySelector('.workspace > .chat-col');
-  const gmCol = document.getElementById('gm-panel');
-  if (!sheetCol || !chatCol || !gmCol) return;
-
-  // Abre direto no Chat no celular
-  [sheetCol, chatCol, gmCol].forEach(el => el.classList.remove('mob-active', 'mobile-tab-active'));
-  chatCol.classList.add('mob-active');
-
-  // Remove barras antigas se existirem e cria a nova
-  const oldNav = document.getElementById('mobile-nav-bar');
-  if (oldNav) oldNav.remove();
-
-  if (!document.getElementById('app-bottom-nav')) {
-    const nav = document.createElement('div');
-    nav.id = 'app-bottom-nav';
-    nav.innerHTML = `
-      <button type="button" class="app-nav-item active" data-tab="chat">💬 Chat</button>
-      <button type="button" class="app-nav-item" data-tab="sheet">📜 Ficha</button>
-      <button type="button" class="app-nav-item" data-tab="gm">👥 Sala / Mestre</button>
-    `;
-    document.body.appendChild(nav);
-
-    nav.querySelectorAll('.app-nav-item').forEach(btn => {
-      btn.onclick = () => {
-        nav.querySelectorAll('.app-nav-item').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        [sheetCol, chatCol, gmCol].forEach(el => el.classList.remove('mob-active'));
-        const tab = btn.getAttribute('data-tab');
-        if (tab === 'chat') chatCol.classList.add('mob-active');
-        else if (tab === 'sheet') sheetCol.classList.add('mob-active');
-        else if (tab === 'gm') gmCol.classList.add('mob-active');
-      };
-    });
-  }
-})();
-</script>
 <!-- CATACLYSM☪ V2 — CAIXA 1: ESTILO E LIVRO DE REGRAS INTEGRAL -->
 <style>
   #cat-sheet { display:flex; flex-direction:column; gap:9px; font-size:0.82rem; padding-bottom:20px; }
@@ -3011,24 +2538,12 @@ function renderEchos() {
   .cat-row input { width:42px !important; text-align:center; padding:3px !important; font-weight:bold; }
   .cat-mini-btn { padding:3px 7px !important; font-size:0.72rem !important; white-space:nowrap; }
 
-  /* Aba do Livro de Regras na Área Central */
-  #cat-book-tab {
-    display: none; flex-direction: column; height: 100%; width: 100%;
-    background: #09090b; overflow-y: auto; padding: 18px; gap: 14px; line-height: 1.6;
-  }
-  .book-chapter { background: #121215; border: 1px solid #27272a; border-radius: 8px; padding: 14px; }
-  .book-chapter h3 { color: #f4f4f5; font-size: 1.05rem; border-bottom: 1px solid #27272a; padding-bottom: 6px; margin-bottom: 8px; }
-  .book-chapter p, .book-chapter li { color: #d4d4d8; font-size: 0.9rem; margin-bottom: 6px; }
-  .book-example { background: #18181b; border-left: 3px solid #f4f4f5; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 0.86rem; }
-  .book-tbl { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.84rem; }
-  .book-tbl th, .book-tbl td { border: 1px solid #27272a; padding: 6px 10px; text-align: left; }
-  .book-tbl th { background: #1c1c21; color: #f4f4f5; }
 </style>
 <!-- CATACLYSM☪ V2 — CAIXA 2: FICHA COMPLETA E ABA DO LIVRO -->
 <script>
 window.initCataclysmFull = function() {
   // 1. Localiza a coluna da Ficha (mesmo se a classe tiver mudado)
-  const leftCol = document.querySelector('#f-hp')?.closest('.col, div[class*="col"], aside') || document.querySelectorAll('div')[2];
+  const leftCol = document.querySelector('.sheet-col') || document.querySelector('#f-hp')?.closest('.col, div[class*="col"], aside') || document.querySelectorAll('div')[2];
   const profs = ['Atletismo','Atirar','Comunicação','Contatos','Inteligência','Investigar','Furtividade','Enganar','Ofícios','Vontade','Condução','Lutar','Percepção'];
 
   const sheetHTML = `
@@ -3127,135 +2642,12 @@ window.initCataclysmFull = function() {
     leftCol.innerHTML = sheetHTML;
   }
 
-  // 2. Cria a Aba Integral do Livro de Regras na Área Central do Chat
-  const chatCol = document.querySelector('.chat-col') || document.getElementById('messages')?.parentElement;
-  if (chatCol && !document.getElementById('cat-book-tab')) {
-    const bookDiv = document.createElement('div');
-    bookDiv.id = 'cat-book-tab';
-    bookDiv.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #27272a; padding-bottom:10px;">
-        <h2>📖 Cataclysm☪ (1.0) — Livro de Regras Completo</h2>
-        <button type="button" id="btn-back-chat" style="padding:6px 12px !important;">💬 Voltar para o Chat</button>
-      </div>
-
-      <div class="book-chapter">
-        <h3>☪ Introdução</h3>
-        <p><b>Cataclysm☪</b> (By jhovis 1.0) é um RPG inspirado em <i>Berserk, Goblin Slayer, Dark Souls, Tower of God</i> e até mesmo <i>God of War</i>, entre outros.</p>
-        <p>Um RPG que tem dois modos: o modo simples (este livro) e o mais complexo. O modo simples é fortemente recomendado para iniciantes no RPG e para aqueles que têm interesse em fazer RPG por escrito e querem um bom sistema para usá-lo. O RPG é genérico, então você pode usá-lo em qualquer cenário que escolher.</p>
-      </div>
-
-      <div class="book-chapter">
-        <h3>💬 Comandos para RPG por Escrito</h3>
-        <ul>
-          <li><b>📜 Narrativa ou fala em terceira pessoa:</b> Geralmente o mestre usa bastante esse comando; serve para o narrativismo em 3ª pessoa, tanto para narrar o cenário quanto para falar do próprio personagem.</li>
-          <li><b>🗣️ Fala do personagem ou NPC:</b> Tudo aquilo que seu personagem transmite (sua voz) para se comunicar com os demais.</li>
-          <li><b>⏩ Ação em primeira pessoa:</b> Usado para descrever golpes, suas ações e ativação de habilidades.</li>
-          <li><b>💭 Pensamento:</b> Aquilo que vem na mente do seu personagem.</li>
-          <li><b>🏁 Fim da sua Cena ou Ação (Fim):</b> Toda vez que finalizar sua cena ou ação, deve conter a palavra <b>Fim</b> no final da mensagem indicando que terminou sua ação.</li>
-          <li><b>🎲 Rolar algum dado:</b> Indica que você quer rolar um dado ou quando o mestre pede um teste.</li>
-        </ul>
-        <div class="book-example">
-          <strong>Exemplo de Uso (Dante):</strong><br>
-          📜 Dante está no alto de uma colina sentado afiando sua espada e olhando para uma pequena vila logo abaixo de seus pés, sentindo a brisa forte do vento...<br>
-          💭 Uma pequena vila que está prestes a ser invadida por pequenos goblins... Argh que nojo!<br>
-          ⏩ Me levanto e fico em pé na ponta da colina e observo do alto se vem algum goblin.<br>
-          🗣️ Onde vocês estão?<br>
-          🎲 Percepção — Fim.
-        </div>
-      </div>
-
-      <div class="book-chapter">
-        <h3>⚠️ Complicações (Desvantagens) & Pontos</h3>
-        <p>Complicações são características que tornam seu personagem único e dão realismo (ex: <i>cego por vingança, atrapalhado, não sabe se comunicar direito</i>). O mestre pode conceder pontos extras para cada desvantagem, que servem para adicionar em Vida, Energia, Mana ou Proficiências:</p>
-        <ul>
-          <li><b>Desvantagem Menor (1 ponto):</b> Ter fobia a formigas, estresse rápido, etc.</li>
-          <li><b>Desvantagem Maior (2 pontos):</b> Ser mudo, ter 1 braço a menos, assombrado, etc.</li>
-        </ul>
-      </div>
-
-      <div class="book-chapter">
-        <h3>⚔️ Armas & Arsenal Medieval (Exemplo)</h3>
-        <p>Onde ficam os itens de dano que você usa (o mestre pode criar seu próprio arsenal ou usar esta tabela):</p>
-        <table class="book-tbl">
-          <tr><th>Arma</th><th>Dano</th><th>Arma</th><th>Dano</th></tr>
-          <tr><td>Punhal</td><td>1D4</td><td>Lança</td><td>3D4</td></tr>
-          <tr><td>Adaga</td><td>1D6</td><td>Florete</td><td>1D8+2</td></tr>
-          <tr><td>Espada</td><td>1D6+2</td><td>Katana</td><td>1D8+3</td></tr>
-          <tr><td>Espada Bastarda</td><td>1D8</td><td>Garras de Ferro</td><td>2D6+1</td></tr>
-          <tr><td>Espada Longa</td><td>1D10</td><td>Florete de Prata</td><td>1D12</td></tr>
-      <div class="book-chapter">
-        <h3>✨ Habilidades (H.P.G.V) & 🎒 Posses</h3>
-        <p><b>H.P.G.V</b> significa <b>Habilidades, Perícias Especiais, Golpes e Vantagens</b>. Podem ser criadas por você com permissão do mestre ou adaptadas de sistemas como <i>3DeT, Daemon RPG, GURPS, Shadow Lords, Tormenta, DS3</i>, etc.</p>
-        <p><b>Posses:</b> No início do RPG você começa com <b>3 coisas iniciais</b> baseadas no seu arquétipo (poções, roupas, armaduras, espólios, pistas), sujeito a limite de peso se o mestre decidir.</p>
-      </div>
-
-      <div class="book-chapter">
-        <h3>⚡ Sistema de Recursos (Teste 1d6)</h3>
-        <p>Os recursos — <b>Energia/Stamina (4/4), Mana/Essência (4/4), Munição (4/4), Fome (4/4) e Sede (4/4)</b> — <b>só são consumidos se você falhar no teste de recurso</b>.</p>
-        <p>Sempre que usar algo importante, role <b>1d6</b>: se cair <b>1 ou 2</b>, você perde <b>1 ponto</b> daquele recurso; de <b>3 a 6</b>, você não perde nada e continua usando normalmente!</p>
-      </div>
-
-      <div class="book-chapter">
-        <h3>👥 Proficiências & Ranks de Pontos</h3>
-        <p><b>Ranks:</b> 10 (Dormente) • 20 (Desperto) • 30 (Ascendente) • 40 (Supremo) • 50 (Sagrado) • 60+ (Divino).</p>
-        <ul>
-          <li><b>Atletismo:</b> Correr, saltar e esforço físico. | <b>Atirar:</b> Armas de longa distância.</li>
-          <li><b>Comunicação:</b> Falar bem, convencer ou negociar. | <b>Inteligência:</b> Raciocinar, lembrar e resolver problemas.</li>
-          <li><b>Contatos:</b> Onde conseguir ajuda ou informações. | <b>Furtividade:</b> Se esconder ou agir sem ser notado.</li>
-          <li><b>Investigar:</b> Procurar pistas e descobrir segredos. | <b>Enganar:</b> Mentir, blefar ou distrair alguém.</li>
-          <li><b>Ofícios:</b> Construir, consertar ou criar coisas. | <b>Vontade:</b> Resistir a medo, dor ou manipulação.</li>
-          <li><b>Condução:</b> Dirigir veículos ou montar animais. | <b>Lutar:</b> Atacar ou defender em combate corpo a corpo.</li>
-          <li><b>Percepção:</b> Notar perigos, detalhes e emboscadas.</li>
-        </ul>
-      </div>
-
-      <div class="book-chapter">
-        <h3>🎲 Testes com Dados FATE, Fio do Destino & Cálculos</h3>
-        <p><b>Como funciona o Teste:</b> Role <b>4 Dados FATE (4dF)</b> — cada dado tem símbolos <b>[+] (+1)</b>, <b>[-] (-1)</b> ou <b>[0] (neutro)</b>. Some os 4 dados + o valor da <b>Proficiência</b> contra a Dificuldade do Mestre.</p>
-        <ul>
-          <li><b>❌ Falha (abaixo da dificuldade):</b> Fracasso simples, complicação (consegue com custo extra) ou consequência (ferimento/perda de recurso).</li>
-          <li><b>⭐ Sucesso com Estilo (3 ou mais acima):</b> Ação realizada de forma perfeita + ganha um benefício na cena (Aspecto temporário com 1 invocação gratuita).</li>
-          <li><b>🧵 Fio do Destino (Pontos de Destino):</b> Jogadores e Mestre podem gastar Pontos de Destino para ganhar bônus ou refazer rolagens.</li>
-        </ul>
-        <p style="margin-top:8px;"><b>Cálculos Finais da Ficha:</b><br>
-        • <b>Vida:</b> 10 de base + modificador de Vontade.<br>
-        • <b>R.D (Redução de Dano):</b> Bônus da sua armadura.<br>
-        • <b>Sanidade:</b> A cada 1 ponto de Inteligência = 5 de Sanidade.</p>
-      </div>
-    `;
-    chatCol.appendChild(bookDiv);
-  }
 };
 </script>
 <!-- CATACLYSM☪ V2 — CAIXA 3: LÓGICA E CONTROLES -->
 <script>
 (function() {
   if (typeof window.initCataclysmFull === 'function') window.initCataclysmFull();
-
-  // Botão do topo alterna entre Chat e Aba do Livro de Regras
-  const bookBtn = document.getElementById('open-cat-rules') || document.getElementById('btn-cat-book');
-  const bookTab = document.getElementById('cat-book-tab');
-  const msgArea = document.getElementById('messages');
-  const inputArea = document.querySelector('.chat-input-bar');
-  const rpArea = document.getElementById('rp-mode-bar');
-
-  function toggleBook(showBook) {
-    if (!bookTab) return;
-    bookTab.style.display = showBook ? 'flex' : 'none';
-    if (msgArea) msgArea.style.display = showBook ? 'none' : 'flex';
-    if (inputArea) inputArea.style.display = showBook ? 'none' : 'flex';
-    if (rpArea) rpArea.style.display = showBook ? 'none' : 'flex';
-    if (bookBtn) bookBtn.innerText = showBook ? '💬 Voltar ao Chat' : '📖 Livro de Regras';
-  }
-
-  if (bookBtn) {
-    bookBtn.onclick = () => {
-      const isOpen = bookTab && bookTab.style.display === 'flex';
-      toggleBook(!isOpen);
-    };
-  }
-  const backBtn = document.getElementById('btn-back-chat');
-  if (backBtn) backBtn.onclick = () => toggleBook(false);
 
   // Auto-Save da Ficha Cataclysm☪
   const wrap = document.getElementById('cat-sheet');
@@ -3331,45 +2723,6 @@ window.initCataclysmFull = function() {
   }
 })();
 </script>
-<!-- FIX FINAL: ABRE O LIVRO DE REGRAS COMPLETO -->
-<script>
-(function() {
-  const hd = document.querySelector('.header-actions') || document.querySelector('header');
-  const bookTab = document.getElementById('cat-book-tab');
-  const msgArea = document.getElementById('messages');
-  const inputArea = document.querySelector('.chat-input-bar');
-  const rpArea = document.getElementById('rp-mode-bar');
-
-  if (!hd || !bookTab) return;
-
-  // Remove o botão antigo que abria o pop-up resumido
-  const oldBtn = document.getElementById('open-cat-rules') || document.getElementById('btn-cat-book');
-  if (oldBtn) oldBtn.remove();
-
-  // Cria o botão novo ligado direto à Aba do Livro Completo
-  const newBtn = document.createElement('button');
-  newBtn.type = 'button';
-  newBtn.className = 'sec';
-  newBtn.innerText = '📖 Livro Cataclysm☪';
-  hd.insertBefore(newBtn, hd.firstChild);
-
-  function setBookOpen(open) {
-    bookTab.style.display = open ? 'flex' : 'none';
-    if (msgArea) msgArea.style.display = open ? 'none' : 'flex';
-    if (inputArea) inputArea.style.display = open ? 'none' : 'flex';
-    if (rpArea) rpArea.style.display = open ? 'none' : 'flex';
-    newBtn.innerText = open ? '💬 Voltar ao Chat' : '📖 Livro Cataclysm☪';
-  }
-
-  newBtn.onclick = () => {
-    const currentlyOpen = bookTab.style.display === 'flex';
-    setBookOpen(!currentlyOpen);
-  };
-
-  const backBtn = document.getElementById('btn-back-chat');
-  if (backBtn) backBtn.onclick = () => setBookOpen(false);
-})();
-</script>
 <!-- MÓDULO: LEITOR DO LIVRO PDF INTEGRAL DENTRO DO APP -->
 <script>
 (function() {
@@ -3380,11 +2733,6 @@ window.initCataclysmFull = function() {
   const rpArea = document.getElementById('rp-mode-bar');
 
   if (!hd || !chatCol) return;
-
-  // Remove botões antigos de livro se existirem
-  document.querySelectorAll('#open-cat-rules, #btn-cat-book').forEach(el => el.remove());
-  const oldTab = document.getElementById('cat-book-tab');
-  if (oldTab) oldTab.remove();
 
   // Cria o visualizador do PDF inteiro na área central
   const pdfBox = document.createElement('div');
@@ -3398,7 +2746,7 @@ window.initCataclysmFull = function() {
         <button type="button" id="btn-close-pdf" style="padding:4px 10px !important; font-size:0.8rem !important;">💬 Voltar ao Chat</button>
       </div>
     </div>
-    <iframe src="livro.pdf" style="width:100%; flex:1; border:none; background:#111;"></iframe>
+    <iframe data-src="livro.pdf" style="width:100%; flex:1; border:none; background:#111;"></iframe>
   `;
   chatCol.appendChild(pdfBox);
 
@@ -3410,6 +2758,8 @@ window.initCataclysmFull = function() {
   hd.insertBefore(pdfBtn, hd.firstChild);
 
   function togglePDF(show) {
+    const frame = pdfBox.querySelector('iframe');
+    if (show && frame && !frame.getAttribute('src')) frame.src = frame.dataset.src;
     pdfBox.style.display = show ? 'flex' : 'none';
     if (msgArea) msgArea.style.display = show ? 'none' : 'flex';
     if (inputArea) inputArea.style.display = show ? 'none' : 'flex';
@@ -3417,239 +2767,100 @@ window.initCataclysmFull = function() {
     pdfBtn.innerText = show ? '💬 Voltar ao Chat' : '📖 Livro Cataclysm☪';
   }
 
-  pdfBtn.onclick = () => togglePDF(pdfBox.style.display === 'none');
+  pdfBtn.onclick = () => {
+    // No celular o leitor embutido não cabe: abre o PDF em nova aba
+    if (window.matchMedia('(max-width: 900px)').matches) { window.open('livro.pdf', '_blank'); return; }
+    togglePDF(pdfBox.style.display === 'none');
+  };
   document.getElementById('btn-close-pdf').onclick = () => togglePDF(false);
 })();
 </script>
-<!-- FIX DEFINITIVO MOBILE V5: FORÇA EXIBIÇÃO DO CHAT E SALA + REMOVE DUPLICADOS -->
+<!-- LAYOUT MOBILE (até 900px): 3 abas inferiores — Chat | Ficha | Sala/Mestre. No PC nada muda (3 colunas). -->
 <style>
+  #mobile-nav { display: none; }
+
   @media (max-width: 900px) {
-    html, body {
-      width: 100vw !important;
-      height: 100dvh !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      overflow: hidden !important;
-      display: flex !important;
-      flex-direction: column !important;
-    }
+    body { height: 100dvh; }
 
-    header {
-      flex: 0 0 auto !important;
-      padding: 6px 8px !important;
-      font-size: 0.75rem !important;
-      flex-wrap: wrap !important;
-      gap: 4px !important;
-    }
-    .header-actions {
-      width: 100% !important;
-      display: flex !important;
-      gap: 6px !important;
-    }
-    .header-actions button {
-      padding: 5px 9px !important;
-      font-size: 0.75rem !important;
-    }
+    header { flex-wrap: wrap; gap: 6px; padding: 6px 10px; font-size: 0.78rem; }
+    .header-actions { flex-wrap: wrap; justify-content: flex-end; }
 
-    /* Container central visível */
-    #mob-stage-v5 {
-      flex: 1 1 auto !important;
-      min-height: 0 !important;
-      width: 100% !important;
-      display: flex !important;
-      flex-direction: column !important;
-      overflow: hidden !important;
+    /* Uma coluna por vez, ocupando todo o espaço entre o topo e a barra de abas */
+    .workspace { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .workspace > .sheet-col,
+    .workspace > .chat-col,
+    .workspace > #gm-panel {
+      display: none;
+      flex: 1 1 auto;
+      width: 100%; max-width: 100%; min-width: 0;
+      height: auto; min-height: 0;
+      border: 0;
     }
+    .workspace[data-mtab="chat"]  > .chat-col  { display: flex; }
+    .workspace[data-mtab="sheet"] > .sheet-col { display: flex; }
+    .workspace[data-mtab="gm"]    > #gm-panel  { display: flex; }
 
-    /* Esconde todas as colunas por padrão */
-    #mob-stage-v5 > div,
-    .mob-col-v5 {
-      display: none !important;
-      width: 100% !important;
-      max-width: 100% !important;
-      height: 100% !important;
-      flex: 1 1 auto !important;
-      min-height: 0 !important;
-      border: none !important;
-      box-sizing: border-box !important;
-    }
+    .workspace > .sheet-col,
+    .workspace > #gm-panel { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 10px 24px; }
 
-    /* Mostra a aba ativa com força total */
-    #mob-stage-v5 > div.active-v5,
-    .mob-col-v5.active-v5 {
-      display: flex !important;
-      flex-direction: column !important;
-    }
+    /* Chat completo: avisos, mensagens (rolam), botões RP e campo de digitar sempre visíveis */
+    .chat-col > * { flex-shrink: 0; }
+    .chat-col > #messages { flex: 1 1 auto; min-height: 0; padding: 10px; gap: 8px; -webkit-overflow-scrolling: touch; }
+    .msg { max-width: 90%; }
+    .msg.npc { max-width: 92% !important; }
+    .msg.sys, .msg.whisper { width: 94%; }
+    .npc-img { max-height: 240px !important; }
 
-    /* Rolagem para Ficha e Sala */
-    .mob-scroll-v5.active-v5 {
-      overflow-y: auto !important;
-      -webkit-overflow-scrolling: touch !important;
-      padding: 10px 10px 30px 10px !important;
-    }
+    #rp-mode-bar { overflow-x: auto; flex-wrap: nowrap; padding: 5px 6px; gap: 5px; }
+    .rp-btn { white-space: nowrap; flex-shrink: 0; padding: 6px 10px !important; }
+    .chat-input-bar { padding: 6px; gap: 6px; }
+    .chat-input-bar #chat-target { width: 84px; }
+    .chat-input-bar #chat-msg { min-width: 0; font-size: 16px; padding: 9px; }
+    .chat-input-bar button { padding: 9px 12px; flex-shrink: 0; }
+    #combat-action-bar .combat-btn { flex: 1 1 45%; }
 
-    /* Força exibição de todos os elementos internos do Chat */
-    .mob-chat-v5.active-v5 {
-      padding: 0 !important;
-      overflow: hidden !important;
-    }
-    .mob-chat-v5.active-v5 #turn-banner {
-      display: flex !important;
-      flex: 0 0 auto !important;
-    }
-    .mob-chat-v5.active-v5 #messages {
-      display: flex !important;
-      flex-direction: column !important;
-      flex: 1 1 auto !important;
-      min-height: 0 !important;
-      overflow-y: auto !important;
-      -webkit-overflow-scrolling: touch !important;
-      padding: 10px !important;
-    }
-    .mob-chat-v5.active-v5 #rp-mode-bar {
-      display: flex !important;
-      flex: 0 0 auto !important;
-      overflow-x: auto !important;
-      padding: 5px 6px !important;
-      gap: 5px !important;
-      background: #0d0d10 !important;
-    }
-    .mob-chat-v5.active-v5 .chat-input-bar {
-      display: flex !important;
-      flex: 0 0 auto !important;
-      padding: 6px !important;
-      gap: 6px !important;
-      background: #121216 !important;
-    }
-    .mob-chat-v5.active-v5 .chat-input-bar input {
-      display: block !important;
-      flex: 1 !important;
-      font-size: 16px !important;
-      padding: 9px !important;
-    }
-    .mob-chat-v5.active-v5 .chat-input-bar button {
-      display: inline-block !important;
-      padding: 9px 14px !important;
-    }
+    /* Campos com 16px evitam o zoom automático do iPhone ao tocar */
+    #cat-sheet input, #cat-sheet select, #cat-sheet textarea { font-size: 16px !important; }
 
-    /* Esconde o leitor iframe interno no celular para não tampar o chat */
-    #cat-pdf-viewer { display: none !important; }
+    /* Painéis flutuantes sem tampar o chat nem a barra de abas */
+    #emoji-panel { position: fixed; left: 8px; right: 8px; bottom: 150px; width: auto; max-height: 40dvh; }
+    #top-music-container { bottom: 64px !important; right: 8px !important; width: 180px !important; height: 160px !important; }
+    #draggable-music-win { top: 56px; left: auto; right: 8px; width: 190px; }
 
-    /* Barra inferior fixa */
-    #mob-bar-v5 {
-      display: grid !important;
-      grid-template-columns: 1fr 1fr 1fr !important;
-      flex: 0 0 52px !important;
-      height: 52px !important;
-      width: 100% !important;
-      background: #0c0c0f !important;
-      border-top: 1px solid #3f3f46 !important;
-      z-index: 999999 !important;
+    /* Barra inferior de abas */
+    #mobile-nav {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      flex: 0 0 auto;
+      background: #0c0c0f; border-top: 1px solid #3f3f46;
     }
-    .mob-btn-v5 {
-      background: transparent !important;
-      border: none !important;
-      border-right: 1px solid #27272a !important;
-      border-radius: 0 !important;
-      color: #a1a1aa !important;
-      font-size: 0.85rem !important;
-      font-weight: bold !important;
+    #mobile-nav button,
+    #mobile-nav button:hover {
+      height: 52px; padding: 0; border: 0; border-right: 1px solid #27272a; border-radius: 0;
+      background: transparent; color: #a1a1aa; font-size: 0.85rem;
     }
-    .mob-btn-v5.active {
-      background: #1c1c21 !important;
-      color: #ffffff !important;
-      border-top: 2px solid #ffffff !important;
-    }
-  }
-
-  @media (min-width: 901px) {
-    #mob-bar-v5 { display: none !important; }
+    #mobile-nav button:last-child { border-right: 0; }
+    #mobile-nav button.active,
+    #mobile-nav button.active:hover { background: #1c1c21; color: #fff; box-shadow: inset 0 2px 0 #fff; }
   }
 </style>
 
 <script>
 (function() {
-  // 1. Remove botões duplicados no cabeçalho (mantém só 1 Livro PDF e 1 Som)
-  const seen = new Set();
-  document.querySelectorAll('header button').forEach(btn => {
-    const label = btn.innerText.trim();
-    if (seen.has(label)) {
-      btn.remove();
-    } else {
-      seen.add(label);
+  const ws = document.querySelector('.workspace');
+  const nav = document.getElementById('mobile-nav');
+  if (!ws || !nav) return;
+
+  nav.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-tab]');
+    if (!btn) return;
+    ws.dataset.mtab = btn.dataset.tab;
+    nav.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+    if (btn.dataset.tab === 'chat') {
+      const m = document.getElementById('messages');
+      if (m) m.scrollTop = m.scrollHeight;
     }
-  });
-
-  // 2. Remove barras inferiores antigas
-  document.querySelectorAll('#mobile-nav-bar, #app-bottom-nav, #mob-fixed-navbar, #mob-bar-v3, #mob-bar-v4, #mob-bar-v5').forEach(e => e.remove());
-
-  // 3. Mapeia as 3 colunas principais e limpa estilos inline antigos (como display:none)
-  const msgEl = document.getElementById('messages');
-  const colChat = msgEl ? msgEl.closest('.chat-col, #mob-stage-v4 > div, .workspace > div') || msgEl.parentElement : null;
-  const stage = colChat ? colChat.parentElement : null;
-
-  if (!stage || !colChat) return;
-  stage.id = 'mob-stage-v5';
-
-  const colSheet = stage.children[0];
-  const colGM = stage.children[2] || document.getElementById('gm-panel');
-
-  [colSheet, colChat, colGM].forEach(c => {
-    if (!c) return;
-    c.style.display = '';
-    c.className = c.className.replace(/mob-\S+|active-\S+/g, '').trim();
-    c.classList.add('mob-col-v5');
-  });
-
-  if (colSheet) colSheet.classList.add('mob-scroll-v5');
-  colChat.classList.add('mob-chat-v5', 'active-v5');
-  if (colGM) {
-    colGM.style.display = '';
-    colGM.classList.add('mob-scroll-v5');
-  }
-
-  // Garante que as áreas internas do chat não estejam travadas com display:none
-  ['messages', 'rp-mode-bar'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.style.display = '';
-  });
-  const inpBar = document.querySelector('.chat-input-bar');
-  if (inpBar) inpBar.style.display = '';
-
-  // 4. Botão do Livro abre PDF nativo no celular
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth <= 900;
-  if (isMobile) {
-    document.querySelectorAll('header button').forEach(btn => {
-      if (btn.innerText.includes('Livro')) {
-        btn.innerText = '📖 Livro PDF';
-        btn.onclick = (e) => {
-          e.stopImmediatePropagation();
-          window.open('livro.pdf', '_blank');
-        };
-      }
-    });
-  }
-
-  // 5. Cria a barra inferior de 3 abas
-  const nav = document.createElement('div');
-  nav.id = 'mob-bar-v5';
-  nav.innerHTML = `
-    <button type="button" class="mob-btn-v5 active" data-v="chat">💬 Chat</button>
-    <button type="button" class="mob-btn-v5" data-v="sheet">📜 Ficha</button>
-    <button type="button" class="mob-btn-v5" data-v="gm">👥 Sala</button>
-  `;
-  document.body.appendChild(nav);
-
-  nav.querySelectorAll('.mob-btn-v5').forEach(btn => {
-    btn.onclick = () => {
-      nav.querySelectorAll('.mob-btn-v5').forEach(x => x.classList.remove('active'));
-      btn.classList.add('active');
-      [colSheet, colChat, colGM].forEach(c => { if (c) c.classList.remove('active-v5'); });
-      const target = btn.getAttribute('data-v');
-      if (target === 'chat' && colChat) colChat.classList.add('active-v5');
-      if (target === 'sheet' && colSheet) colSheet.classList.add('active-v5');
-      if (target === 'gm' && colGM) colGM.classList.add('active-v5');
-    };
   });
 })();
 </script>
+</body>
+</html>

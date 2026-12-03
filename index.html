@@ -223,7 +223,7 @@
       <div style="display:flex; gap:2px; margin-bottom:8px; border-bottom:1px solid #262626; padding-bottom:6px;">
         <button id="tab-btn-scene" onclick="switchGMTab('scene')" style="flex:1; font-size:0.7rem; padding:5px 2px; background:#f4f4f5; color:#09090b;">Cena</button>
         <button id="tab-btn-npcs" onclick="switchGMTab('npcs')" class="sec" style="flex:1; font-size:0.7rem; padding:5px 2px;">NPCs</button>
-        <button id="tab-btn-players" onclick="switchGMTab('players')" class="sec" style="flex:1; font-size:0.7rem; padding:5px 2px;">Players</button>
+        <button id="tab-btn-players" onclick="switchGMTab('players')" class="sec" style="flex:1; font-size:0.7rem; padding:5px 2px;">Fichas</button>
         <button id="tab-btn-battle" onclick="switchGMTab('battle')" class="sec" style="flex:1; font-size:0.7rem; padding:5px 2px;">Batalha</button>
       </div>
 
@@ -280,23 +280,10 @@
         <div id="gm-players-select-list" style="display:flex; flex-direction:column; gap:6px;">
           <div style="font-size:0.8rem; color:#71717a">Nenhum jogador conectado com ficha ainda.</div>
         </div>
-        <div id="gm-player-sheet-editor" style="display:none; flex-direction:column; gap:8px; background:#151515; padding:8px; border-radius:6px; border:1px solid #262626;">
+        <div id="gm-player-sheet-editor" style="display:none; flex-direction:column; gap:8px;">
           <div id="gm-editing-player-title" style="font-weight:bold; color:#f4f4f5; font-size:0.85rem;">Editando Ficha</div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-            <div style="font-size:0.75rem">HP: <input id="gm-p-hp" type="number" style="width:100%; padding:3px; background:#0d0d0d;"></div>
-            <div style="font-size:0.75rem">HP Máx: <input id="gm-p-maxhp" type="number" style="width:100%; padding:3px; background:#0d0d0d;"></div>
-            <div style="font-size:0.75rem">Essência: <input id="gm-p-ess" type="number" style="width:100%; padding:3px; background:#0d0d0d;"></div>
-            <div style="font-size:0.75rem">Essência Máx: <input id="gm-p-maxess" type="number" style="width:100%; padding:3px; background:#0d0d0d;"></div>
-          </div>
-          <div style="font-size:0.75rem">Soul Shards: <input id="gm-p-shards" type="number" style="width:100%; padding:3px; background:#0d0d0d;"></div>
-          <div style="font-size:0.75rem; font-weight:bold; color:#f4f4f5; margin-top:4px;">Atributos:</div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-            <div style="font-size:0.75rem">Força: <input id="gm-p-for" type="number" style="width:100%; padding:3px; background:#0d0d0d;"></div>
-            <div style="font-size:0.75rem">Agilidade: <input id="gm-p-agi" type="number" style="width:100%; padding:3px; background:#0d0d0d;"></div>
-            <div style="font-size:0.75rem">Vontade: <input id="gm-p-von" type="number" style="width:100%; padding:3px; background:#0d0d0d;"></div>
-            <div style="font-size:0.75rem">Percepção: <input id="gm-p-per" type="number" style="width:100%; padding:3px; background:#0d0d0d;"></div>
-          </div>
-          <button onclick="saveAndSendPlayerSheet()" style="margin-top:6px; padding:6px; background:#f4f4f5; color:#09090b; font-size:0.8rem;">Salvar & Enviar Ficha para Jogador</button>
+          <div style="font-size:0.72rem; color:#a1a1aa;">Qualquer alteração aqui aparece na hora na ficha do jogador.</div>
+          <div id="gm-cat-editor"></div>
         </div>
       </div>
 
@@ -373,6 +360,8 @@ let currentRoomCode = '';
 const sheet = { skills: [], flaws: [], echos: [] };
 let npcBank = [];
 let playerSheets = {};
+// Leitura segura dos campos antigos (f-*/a-*): a ficha Cataclysm substituiu esses campos
+const fld = id => document.getElementById(id) || { value: '', options: [], style: {} };
 let selectedEditingPlayerId = null;
 let customEmojis = [];
 
@@ -527,16 +516,16 @@ document.addEventListener('input', e => {
 function saveToLocalStorage() {
   const data = {
     name: document.getElementById('in-name').value,
-    hp: document.getElementById('f-hp').value,
-    maxhp: document.getElementById('f-maxhp').value,
-    ess: document.getElementById('f-ess').value,
-    maxess: document.getElementById('f-maxess').value,
-    shards: document.getElementById('f-shards').value,
-    for: document.getElementById('a-for').value,
-    agi: document.getElementById('a-agi').value,
-    von: document.getElementById('a-von').value,
-    per: document.getElementById('a-per').value,
-    rank: document.getElementById('f-rank').value,
+    hp: fld('f-hp').value,
+    maxhp: fld('f-maxhp').value,
+    ess: fld('f-ess').value,
+    maxess: fld('f-maxess').value,
+    shards: fld('f-shards').value,
+    for: fld('a-for').value,
+    agi: fld('a-agi').value,
+    von: fld('a-von').value,
+    per: fld('a-per').value,
+    rank: fld('f-rank').value,
     skills: sheet.skills,
     flaws: sheet.flaws,
     echos: sheet.echos,
@@ -552,16 +541,16 @@ function loadFromLocalStorage() {
   try {
     const d = JSON.parse(raw);
     if (d.name) document.getElementById('in-name').value = d.name;
-    if (d.hp) document.getElementById('f-hp').value = d.hp;
-    if (d.maxhp) document.getElementById('f-maxhp').value = d.maxhp;
-    if (d.ess) document.getElementById('f-ess').value = d.ess;
-    if (d.maxess) document.getElementById('f-maxess').value = d.maxess;
-    if (d.shards) document.getElementById('f-shards').value = d.shards;
-    if (d.for) document.getElementById('a-for').value = d.for;
-    if (d.agi) document.getElementById('a-agi').value = d.agi;
-    if (d.von) document.getElementById('a-von').value = d.von;
-    if (d.per) document.getElementById('a-per').value = d.per;
-    if (d.rank) document.getElementById('f-rank').value = d.rank;
+    if (d.hp) fld('f-hp').value = d.hp;
+    if (d.maxhp) fld('f-maxhp').value = d.maxhp;
+    if (d.ess) fld('f-ess').value = d.ess;
+    if (d.maxess) fld('f-maxess').value = d.maxess;
+    if (d.shards) fld('f-shards').value = d.shards;
+    if (d.for) fld('a-for').value = d.for;
+    if (d.agi) fld('a-agi').value = d.agi;
+    if (d.von) fld('a-von').value = d.von;
+    if (d.per) fld('a-per').value = d.per;
+    if (d.rank) fld('f-rank').value = d.rank;
     if (d.skills) sheet.skills = d.skills; renderTags('skills');
     if (d.flaws) sheet.flaws = d.flaws; renderTags('flaws');
     if (d.echos) sheet.echos = d.echos; renderEchos();
@@ -641,7 +630,7 @@ function parseEmojis(text) {
 // Soul Core Saturation (Rank System)
 function saturateCore() {
   playSoundWhisper();
-  const shardsInput = document.getElementById('f-shards');
+  const shardsInput = fld('f-shards');
   let shards = parseInt(shardsInput.value) || 0;
   if (shards < 100) {
     return alert("Soul Shards insuficientes! Você precisa de pelo menos 100 fragmentos para saturar seu núcleo.");
@@ -649,7 +638,7 @@ function saturateCore() {
   shards -= 100;
   shardsInput.value = shards;
 
-  const rankSelect = document.getElementById('f-rank');
+  const rankSelect = fld('f-rank');
   const ranks = ['Dormant', 'Awakened', 'Ascended', 'Transcendent'];
   let currentIdx = ranks.indexOf(rankSelect.value);
   if (currentIdx < ranks.length - 1) {
@@ -660,15 +649,15 @@ function saturateCore() {
 
   const newRank = rankSelect.value;
 
-  document.getElementById('f-maxhp').value = parseInt(document.getElementById('f-maxhp').value) + 50;
-  document.getElementById('f-hp').value = document.getElementById('f-maxhp').value;
-  document.getElementById('f-maxess').value = parseInt(document.getElementById('f-maxess').value) + 50;
-  document.getElementById('f-ess').value = document.getElementById('f-maxess').value;
+  fld('f-maxhp').value = parseInt(fld('f-maxhp').value) + 50;
+  fld('f-hp').value = fld('f-maxhp').value;
+  fld('f-maxess').value = parseInt(fld('f-maxess').value) + 50;
+  fld('f-ess').value = fld('f-maxess').value;
 
-  document.getElementById('a-for').value = parseInt(document.getElementById('a-for').value) + 1;
-  document.getElementById('a-agi').value = parseInt(document.getElementById('a-agi').value) + 1;
-  document.getElementById('a-von').value = parseInt(document.getElementById('a-von').value) + 1;
-  document.getElementById('a-per').value = parseInt(document.getElementById('a-per').value) + 1;
+  fld('a-for').value = parseInt(fld('a-for').value) + 1;
+  fld('a-agi').value = parseInt(fld('a-agi').value) + 1;
+  fld('a-von').value = parseInt(fld('a-von').value) + 1;
+  fld('a-per').value = parseInt(fld('a-per').value) + 1;
 
   sendSheetUpdate();
   saveToLocalStorage();
@@ -776,6 +765,7 @@ function setupPeer() {
       delete players[c.peer]; 
       delete conns[c.peer]; 
       delete playerSheets[c.peer];
+      if (window.catSheets) delete window.catSheets[c.peer];
       syncPlayers(); 
       updateGMPlayersList();
       updateBossTargetSelect();
@@ -848,6 +838,7 @@ function updateWhisperTargets() {
 }
 
 function onNet(sid, d) {
+  if (window.catSyncOnNet && window.catSyncOnNet(sid, d)) return;
   if (d.t === 'join' && isGM) { 
     players[d.id] = d.name; 
     syncPlayers(); 
@@ -912,41 +903,23 @@ function bcast(d, ex) { Object.values(conns).forEach(c => { if (c.open && c.peer
 function syncPlayers() { updatePlayersUI(); bcast({ t: 'plist', list: players }); }
 function updatePlayersUI() { const el = document.getElementById('players-list'); if (el) el.innerHTML = Object.values(players).map(p => `• ${p}`).join('<br>'); updateWhisperTargets(); }
 
-// Send local sheet update to GM
+// Envia a ficha Cataclysm☪ (todos os campos de #cat-sheet) ao Mestre
 function sendSheetUpdate() {
   if (isGM) return;
-  const sheetData = {
-    name: myName,
-    hp: document.getElementById('f-hp').value,
-    maxhp: document.getElementById('f-maxhp').value,
-    ess: document.getElementById('f-ess').value,
-    maxess: document.getElementById('f-maxess').value,
-    shards: document.getElementById('f-shards').value,
-    for: document.getElementById('a-for').value,
-    agi: document.getElementById('a-agi').value,
-    von: document.getElementById('a-von').value,
-    per: document.getElementById('a-per').value,
-    rank: document.getElementById('f-rank').value,
-    skills: sheet.skills,
-    flaws: sheet.flaws,
-    echos: sheet.echos
-  };
-  if (hostConn && hostConn.open) {
-    hostConn.send({ t: 'sheet-update', id: myId, sheet: sheetData });
-  }
+  if (window.catSyncSend) window.catSyncSend(true);
 }
 
 function applySheetOverride(s) {
-  document.getElementById('f-hp').value = s.hp;
-  document.getElementById('f-maxhp').value = s.maxhp;
-  document.getElementById('f-ess').value = s.ess;
-  document.getElementById('f-maxess').value = s.maxess;
-  document.getElementById('f-shards').value = s.shards;
-  document.getElementById('a-for').value = s.for;
-  document.getElementById('a-agi').value = s.agi;
-  document.getElementById('a-von').value = s.von;
-  document.getElementById('a-per').value = s.per;
-  if (s.rank) document.getElementById('f-rank').value = s.rank;
+  fld('f-hp').value = s.hp;
+  fld('f-maxhp').value = s.maxhp;
+  fld('f-ess').value = s.ess;
+  fld('f-maxess').value = s.maxess;
+  fld('f-shards').value = s.shards;
+  fld('a-for').value = s.for;
+  fld('a-agi').value = s.agi;
+  fld('a-von').value = s.von;
+  fld('a-per').value = s.per;
+  if (s.rank) fld('f-rank').value = s.rank;
   sheet.skills = s.skills || []; renderTags('skills');
   sheet.flaws = s.flaws || []; renderTags('flaws');
   sheet.echos = s.echos || []; renderEchos();
@@ -1072,62 +1045,44 @@ function deleteNpcFromBank(idx) {
   saveToLocalStorage();
 }
 
-// GM Players Sheet Viewer & Editor
+// GM Players Sheet Viewer & Editor (Ficha Cataclysm☪ sincronizada)
 function updateGMPlayersList() {
   const listEl = document.getElementById('gm-players-select-list');
   if (!listEl) return;
-  const ids = Object.keys(playerSheets);
+  const sheets = window.catSheets || {};
+  const ids = Object.keys(sheets);
+  const editor = document.getElementById('gm-player-sheet-editor');
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  if (selectedEditingPlayerId && !sheets[selectedEditingPlayerId]) {
+    selectedEditingPlayerId = null;
+    if (editor) editor.style.display = 'none';
+  }
   if (ids.length === 0) {
     listEl.innerHTML = '<div style="font-size:0.8rem; color:#71717a">Nenhum jogador enviou ficha ainda.</div>';
-    document.getElementById('gm-player-sheet-editor').style.display = 'none';
+    if (editor) editor.style.display = 'none';
     return;
   }
   listEl.innerHTML = ids.map(id => {
-    const s = playerSheets[id];
-    return `<button class="sec" style="text-align:left; padding:6px 10px; font-size:0.8rem; display:flex; justify-content:space-between;" onclick="selectPlayerToEdit('${id}')">
-      <span>👤 ${s.name || id}</span>
-      <span style="font-size:0.7rem; color:#f4f4f5;">HP: ${s.hp}/${s.maxhp} | Ess: ${s.ess}</span>
+    const d = sheets[id].data || {};
+    const nm = d['c-nome'] || sheets[id].name || id;
+    const sel = id === selectedEditingPlayerId ? ' border-color:#f4f4f5;' : '';
+    return `<button class="sec" data-id="${esc(id)}" style="text-align:left; padding:6px 10px; font-size:0.8rem; display:flex; justify-content:space-between; gap:8px;${sel}" onclick="selectPlayerToEdit(this.dataset.id)">
+      <span>👤 ${esc(nm)}</span>
+      <span style="font-size:0.7rem; color:#f4f4f5;">Vida ${esc(d['c-hp'])}/${esc(d['c-mhp'])} | San ${esc(d['c-san'])}/${esc(d['c-msan'])}</span>
     </button>`;
   }).join('');
 }
 
 function selectPlayerToEdit(id) {
+  const entry = (window.catSheets || {})[id];
+  if (!entry) return;
+  if (window.catGMFlush) window.catGMFlush();
   selectedEditingPlayerId = id;
-  const s = playerSheets[id];
-  if (!s) return;
+  const d = entry.data || {};
   document.getElementById('gm-player-sheet-editor').style.display = 'flex';
-  document.getElementById('gm-editing-player-title').innerText = `Editando Ficha de: ${s.name || id}`;
-  document.getElementById('gm-p-hp').value = s.hp;
-  document.getElementById('gm-p-maxhp').value = s.maxhp;
-  document.getElementById('gm-p-ess').value = s.ess;
-  document.getElementById('gm-p-maxess').value = s.maxess;
-  document.getElementById('gm-p-shards').value = s.shards;
-  document.getElementById('gm-p-for').value = s.for;
-  document.getElementById('gm-p-agi').value = s.agi;
-  document.getElementById('gm-p-von').value = s.von;
-  document.getElementById('gm-p-per').value = s.per;
-}
-
-function saveAndSendPlayerSheet() {
-  if (!selectedEditingPlayerId || !playerSheets[selectedEditingPlayerId]) return alert("Selecione um jogador!");
-  const s = playerSheets[selectedEditingPlayerId];
-  s.hp = document.getElementById('gm-p-hp').value;
-  s.maxhp = document.getElementById('gm-p-maxhp').value;
-  s.ess = document.getElementById('gm-p-ess').value;
-  s.maxess = document.getElementById('gm-p-maxess').value;
-  s.shards = document.getElementById('gm-p-shards').value;
-  s.for = document.getElementById('gm-p-for').value;
-  s.agi = document.getElementById('gm-p-agi').value;
-  s.von = document.getElementById('gm-p-von').value;
-  s.per = document.getElementById('gm-p-per').value;
-
-  const conn = conns[selectedEditingPlayerId];
-  if (conn && conn.open) {
-    conn.send({ t: 'sheet-override', sheet: s });
-    alert(`Ficha de ${s.name} salva e enviada com sucesso!`);
-  } else {
-    alert("Erro: Jogador desconectado ou conexão fechada.");
-  }
+  document.getElementById('gm-editing-player-title').innerText = `Editando Ficha de: ${d['c-nome'] || entry.name || id}`;
+  if (window.catGMFill) window.catGMFill(id);
+  updateGMPlayersList();
 }
 
 // BATTLE & BOSS LOGIC
@@ -1293,8 +1248,8 @@ function playerAction(actionType) {
   if (actionType === 'basic') {
     playSoundSword();
     const d20 = Math.floor(Math.random() * 20) + 1;
-    const str = parseInt(document.getElementById('a-for').value) || 0;
-    const agi = parseInt(document.getElementById('a-agi').value) || 0;
+    const str = parseInt(fld('a-for').value) || 0;
+    const agi = parseInt(fld('a-agi').value) || 0;
     const mod = Math.max(str, agi);
     const totalDmg = d20 + mod * 3;
     const postureDmg = 15;
@@ -1309,9 +1264,9 @@ function playerAction(actionType) {
     pushCombatMsg(text);
   } else if (actionType === 'skill') {
     playSoundWhisper();
-    const ess = parseInt(document.getElementById('f-ess').value) || 0;
+    const ess = parseInt(fld('f-ess').value) || 0;
     if (ess < 15) return alert("Essência insuficiente! (Mínimo 15)");
-    document.getElementById('f-ess').value = ess - 15;
+    fld('f-ess').value = ess - 15;
 
     const d20 = Math.floor(Math.random() * 20) + 1;
     const totalDmg = d20 * 3 + 30;
@@ -1333,9 +1288,9 @@ function playerAction(actionType) {
     pushCombatMsg(text);
   } else if (actionType === 'canal') {
     playSoundWhisper();
-    const ess = parseInt(document.getElementById('f-ess').value) || 0;
-    const maxEss = parseInt(document.getElementById('f-maxess').value) || 100;
-    document.getElementById('f-ess').value = Math.min(maxEss, ess + 20);
+    const ess = parseInt(fld('f-ess').value) || 0;
+    const maxEss = parseInt(fld('f-maxess').value) || 100;
+    fld('f-ess').value = Math.min(maxEss, ess + 20);
     sendSheetUpdate();
 
     const text = `🔮 ${myName} concentrou sua mente e <b>canalizou essência</b>, recuperando +20 de energia!`;
@@ -1529,7 +1484,7 @@ function addTag(type, inputId) {
   saveToLocalStorage();
 }
 function renderTags(type) {
-  const el = document.getElementById('list-' + type); el.innerHTML = '';
+  const el = document.getElementById('list-' + type); if (!el) return; el.innerHTML = '';
   sheet[type].forEach((t, i) => { el.innerHTML += `<div class="list-item"><span>${t}</span><button class="sec" style="padding:1px 4px; font-size:0.7rem;" onclick="sheet['${type}'].splice(${i},1);renderTags('${type}');sendSheetUpdate();saveToLocalStorage()">x</button></div>`; });
 }
 
@@ -1548,7 +1503,7 @@ function addEcho() {
   else save(null);
 }
 function renderEchos() {
-  const el = document.getElementById('list-echos'); el.innerHTML = '';
+  const el = document.getElementById('list-echos'); if (!el) return; el.innerHTML = '';
   sheet.echos.forEach((ec, i) => {
     el.innerHTML += `<div class="list-item">${ec.img ? `<img src="${ec.img}">` : ''}<span style="flex:1">${ec.name}</span><button class="sec" style="padding:1px 4px; font-size:0.7rem;" onclick="sheet.echos.splice(${i},1);renderEchos();sendSheetUpdate();saveToLocalStorage()">x</button></div>`;
   });
@@ -2108,7 +2063,7 @@ function renderEchos() {
     const avBox = document.createElement('div');
     avBox.id = 'avatar-box';
     avBox.innerHTML = `
-      <img id="my-avatar-preview" src="${myAvatar || 'data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 24 24%22 fill=%22%2352525b%22><circle cx=%2212%22 cy=%228%22 r=%224%22/><path d=%22M4 20c0-4 4-6 8-6s8 2 8 6%22/></svg>'}">
+      <img id="my-avatar-preview" src="${myAvatar || 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22%2352525b%22><circle cx=%2212%22 cy=%228%22 r=%224%22/><path d=%22M4 20c0-4 4-6 8-6s8 2 8 6%22/></svg>'}">
       <div style="flex:1; display:flex; flex-direction:column; gap:4px;">
         <span style="font-size:0.75rem; color:#a1a1aa; font-weight:bold;">FOTO DE PERFIL</span>
         <button type="button" id="btn-pick-avatar" style="padding:4px 8px; font-size:0.75rem;">📷 Escolher Foto</button>
@@ -2527,7 +2482,8 @@ function renderEchos() {
 
 <!-- CATACLYSM☪ V2 — CAIXA 1: ESTILO E LIVRO DE REGRAS INTEGRAL -->
 <style>
-  #cat-sheet { display:flex; flex-direction:column; gap:9px; font-size:0.82rem; padding-bottom:20px; }
+  #cat-sheet, #gm-cat-sheet { display:flex; flex-direction:column; gap:9px; font-size:0.82rem; padding-bottom:20px; }
+  #gm-cat-sheet button { display:none; }
   .cat-box { background:#121215; border:1px solid #27272a; border-radius:8px; padding:9px; display:flex; flex-direction:column; gap:6px; }
   .cat-hd { font-size:0.74rem; font-weight:bold; color:#f4f4f5; text-transform:uppercase; border-bottom:1px solid #27272a; padding-bottom:4px; display:flex; justify-content:space-between; align-items:center; }
   .cat-g2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
@@ -2653,11 +2609,29 @@ window.initCataclysmFull = function() {
   const wrap = document.getElementById('cat-sheet');
   if (!wrap) return;
 
-  function save() {
+  // Estado completo da ficha: { idDoCampo: valor }
+  function collect() {
     const d = {};
     wrap.querySelectorAll('input,select,textarea').forEach(e => { if (e.id) d[e.id] = e.value; });
-    localStorage.setItem('cat_full_v2', JSON.stringify(d));
+    return d;
   }
+  window.catCollect = collect;
+
+  function saveLocal() { localStorage.setItem('cat_full_v2', JSON.stringify(collect())); }
+  // Toda alteração salva localmente e é enviada ao Mestre (ver módulo de sincronização)
+  function save() {
+    saveLocal();
+    if (window.catSyncSend) window.catSyncSend();
+  }
+
+  // Alterações vindas do Mestre (sem reenviar de volta)
+  window.catApply = function(patch) {
+    Object.keys(patch || {}).forEach(k => {
+      const el = document.getElementById(k);
+      if (el && wrap.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.value = String(patch[k]);
+    });
+    saveLocal();
+  };
   try {
     const s = JSON.parse(localStorage.getItem('cat_full_v2') || '{}');
     Object.keys(s).forEach(k => { const e = document.getElementById(k); if (e) e.value = s[k]; });
@@ -2723,6 +2697,97 @@ window.initCataclysmFull = function() {
   }
 })();
 </script>
+<!-- CATACLYSM☪ — SINCRONIZAÇÃO DA FICHA COM O MESTRE (PeerJS) -->
+<script>
+(function() {
+  window.catSheets = {};   // Mestre: fichas recebidas { idDoPeer: { name, data } }
+  let sendTimer = null, patchTimer = null, pending = {}, editorBuilt = false;
+
+  // ---------- JOGADOR -> MESTRE: estado completo da ficha ----------
+  window.catSyncSend = function(now) {
+    if (typeof isGM === 'undefined' || isGM) return;
+    clearTimeout(sendTimer);
+    const go = () => {
+      if (!hostConn || !hostConn.open || !window.catCollect) return;
+      const data = window.catCollect();
+      hostConn.send({ t: 'cat-sheet', id: myId, name: data['c-nome'] || myName, data: data });
+    };
+    if (now) go(); else sendTimer = setTimeout(go, 250);
+  };
+
+  // ---------- MESTRE: editor (cópia da ficha com ids prefixados) ----------
+  function buildEditor() {
+    if (editorBuilt) return true;
+    const host = document.getElementById('gm-cat-editor');
+    const src = document.getElementById('cat-sheet');
+    if (!host || !src) return false;
+    const clone = src.cloneNode(true);
+    clone.id = 'gm-cat-sheet';
+    clone.querySelectorAll('[id]').forEach(e => { e.id = 'gm-' + e.id; });
+    clone.querySelectorAll('[onclick]').forEach(e => e.removeAttribute('onclick'));
+    host.innerHTML = '';
+    host.appendChild(clone);
+    clone.addEventListener('input', onEdit);
+    clone.addEventListener('change', onEdit);
+    editorBuilt = true;
+    return true;
+  }
+
+  window.catGMFill = function(id) {
+    const entry = window.catSheets[id];
+    if (!entry || !buildEditor()) return;
+    const data = entry.data || {};
+    document.querySelectorAll('#gm-cat-sheet input[id], #gm-cat-sheet textarea[id], #gm-cat-sheet select[id]').forEach(el => {
+      if (el === document.activeElement) return;   // não atropela o campo que o Mestre está digitando
+      const k = el.id.slice(3);
+      if (k in data) el.value = data[k];
+      else if (el.tagName !== 'SELECT') el.value = el.defaultValue;
+    });
+  };
+
+  function onEdit(e) {
+    const el = e.target;
+    const id = (typeof selectedEditingPlayerId !== 'undefined') ? selectedEditingPlayerId : null;
+    if (!el.id || el.id.indexOf('gm-') !== 0 || !id || !window.catSheets[id]) return;
+    const k = el.id.slice(3);
+    window.catSheets[id].data[k] = el.value;
+    pending[k] = el.value;
+    clearTimeout(patchTimer);
+    patchTimer = setTimeout(window.catGMFlush, 150);
+  }
+
+  // MESTRE -> JOGADOR: só os campos alterados
+  window.catGMFlush = function() {
+    clearTimeout(patchTimer);
+    const patch = pending; pending = {};
+    const id = (typeof selectedEditingPlayerId !== 'undefined') ? selectedEditingPlayerId : null;
+    if (!id || !Object.keys(patch).length) return;
+    const conn = conns[id];
+    if (conn && conn.open) conn.send({ t: 'cat-patch', patch: patch });
+    if (typeof updateGMPlayersList === 'function') updateGMPlayersList();
+  };
+
+  // ---------- Entrada de mensagens de rede (chamado pelo onNet) ----------
+  window.catSyncOnNet = function(sid, d) {
+    if (d.t === 'cat-sheet') {
+      if (typeof isGM === 'undefined' || !isGM) return true;
+      window.catSheets[sid] = { name: d.name, data: d.data || {} };   // chave = conexão real, não o id informado
+      if (typeof updateGMPlayersList === 'function') updateGMPlayersList();
+      if (typeof selectedEditingPlayerId !== 'undefined' && selectedEditingPlayerId === sid) {
+        window.catGMFill(sid);
+        const title = document.getElementById('gm-editing-player-title');
+        if (title) title.innerText = 'Editando Ficha de: ' + ((d.data && d.data['c-nome']) || d.name || sid);
+      }
+      return true;
+    }
+    if (d.t === 'cat-patch') {
+      if (typeof isGM !== 'undefined' && !isGM && window.catApply) window.catApply(d.patch || {});
+      return true;
+    }
+    return false;
+  };
+})();
+</script>
 <!-- MÓDULO: LEITOR DO LIVRO PDF INTEGRAL DENTRO DO APP -->
 <script>
 (function() {
@@ -2780,18 +2845,21 @@ window.initCataclysmFull = function() {
   #mobile-nav { display: none; }
 
   @media (max-width: 900px) {
-    body { height: 100dvh; }
+    /* Altura real da tela (o JS abaixo atualiza --app-h; cobre barra do navegador e teclado) */
+    html, body { height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
+    body { overflow: hidden; }
 
-    header { flex-wrap: wrap; gap: 6px; padding: 6px 10px; font-size: 0.78rem; }
-    .header-actions { flex-wrap: wrap; justify-content: flex-end; }
+    header { flex: 0 0 auto; flex-wrap: wrap; gap: 4px 8px; padding: 6px 10px; font-size: 0.78rem; }
+    .header-actions { flex-wrap: wrap; justify-content: flex-start; gap: 6px !important; }
+    .header-actions button { padding: 5px 8px !important; font-size: 0.72rem !important; margin: 0 !important; white-space: nowrap; }
 
-    /* Uma coluna por vez, ocupando todo o espaço entre o topo e a barra de abas */
-    .workspace { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    /* Uma coluna por vez, ocupando todo o espaço entre o cabeçalho e a barra de abas */
+    .workspace { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden; }
     .workspace > .sheet-col,
     .workspace > .chat-col,
     .workspace > #gm-panel {
       display: none;
-      flex: 1 1 auto;
+      flex: 1 1 0;
       width: 100%; max-width: 100%; min-width: 0;
       height: auto; min-height: 0;
       border: 0;
@@ -2802,25 +2870,31 @@ window.initCataclysmFull = function() {
 
     .workspace > .sheet-col,
     .workspace > #gm-panel { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 10px 24px; }
+    #gm-panel > * { flex-shrink: 0; }   /* nada do painel do Mestre é espremido/escondido */
 
-    /* Chat completo: avisos, mensagens (rolam), botões RP e campo de digitar sempre visíveis */
+    /* Chat: avisos, mensagens (rolam), botões RP e campo de digitar sempre visíveis */
+    .chat-col { overflow: hidden; }
     .chat-col > * { flex-shrink: 0; }
-    .chat-col > #messages { flex: 1 1 auto; min-height: 0; padding: 10px; gap: 8px; -webkit-overflow-scrolling: touch; }
+    .chat-col > #messages { flex: 1 1 0; min-height: 0; padding: 10px; gap: 8px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .chat-col > #messages:empty::before {
+      content: 'Nenhuma mensagem ainda.'; margin: auto; padding: 20px; color: #71717a; font-size: 0.9rem; text-align: center;
+    }
     .msg { max-width: 90%; }
     .msg.npc { max-width: 92% !important; }
     .msg.sys, .msg.whisper { width: 94%; }
     .npc-img { max-height: 240px !important; }
 
-    #rp-mode-bar { overflow-x: auto; flex-wrap: nowrap; padding: 5px 6px; gap: 5px; }
+    .chat-col > #rp-mode-bar { display: flex; overflow-x: auto; flex-wrap: nowrap; padding: 5px 6px; gap: 5px; }
     .rp-btn { white-space: nowrap; flex-shrink: 0; padding: 6px 10px !important; }
-    .chat-input-bar { padding: 6px; gap: 6px; }
-    .chat-input-bar #chat-target { width: 84px; }
-    .chat-input-bar #chat-msg { min-width: 0; font-size: 16px; padding: 9px; }
+    .chat-col > .chat-input-bar { display: flex; padding: 6px; gap: 6px; }
+    .chat-input-bar #chat-target { width: 84px; flex-shrink: 0; }
+    .chat-input-bar #chat-msg { flex: 1 1 auto; min-width: 0; font-size: 16px; padding: 9px; }
     .chat-input-bar button { padding: 9px 12px; flex-shrink: 0; }
     #combat-action-bar .combat-btn { flex: 1 1 45%; }
 
     /* Campos com 16px evitam o zoom automático do iPhone ao tocar */
-    #cat-sheet input, #cat-sheet select, #cat-sheet textarea { font-size: 16px !important; }
+    #cat-sheet input, #cat-sheet select, #cat-sheet textarea,
+    #gm-cat-sheet input, #gm-cat-sheet select, #gm-cat-sheet textarea { font-size: 16px !important; }
 
     /* Painéis flutuantes sem tampar o chat nem a barra de abas */
     #emoji-panel { position: fixed; left: 8px; right: 8px; bottom: 150px; width: auto; max-height: 40dvh; }
@@ -2830,7 +2904,7 @@ window.initCataclysmFull = function() {
     /* Barra inferior de abas */
     #mobile-nav {
       display: grid; grid-template-columns: repeat(3, 1fr);
-      flex: 0 0 auto;
+      flex: 0 0 auto; position: relative; z-index: 5;
       background: #0c0c0f; border-top: 1px solid #3f3f46;
     }
     #mobile-nav button,
@@ -2860,6 +2934,18 @@ window.initCataclysmFull = function() {
       if (m) m.scrollTop = m.scrollHeight;
     }
   });
+
+  // Altura útil real (barra de endereço / teclado) para a barra de abas e o campo de digitar nunca saírem da tela
+  const root = document.documentElement;
+  function setAppHeight() {
+    const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    root.style.setProperty('--app-h', Math.round(h) + 'px');
+    if (window.visualViewport) window.scrollTo(0, 0);
+  }
+  setAppHeight();
+  window.addEventListener('resize', setAppHeight);
+  window.addEventListener('orientationchange', setAppHeight);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', setAppHeight);
 })();
 </script>
 </body>

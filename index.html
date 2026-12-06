@@ -90,11 +90,14 @@
   <div id="login">
     <div class="login-box">
       <h2 style="color:#f4f4f5; text-align:center">SHADOW SLAVE RPG</h2>
-      <input id="in-name" placeholder="Seu Nome" value="Sunny">
+      <input id="in-name" placeholder="Seu Nick (ex: Dante)" maxlength="30" autocomplete="username">
+      <input id="in-pass" type="password" placeholder="Senha (só jogadores)" maxlength="40" autocomplete="current-password">
+      <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:#a1a1aa;"><input type="checkbox" id="in-remember" checked style="width:auto; padding:0;"> Lembrar nick e senha neste aparelho</label>
       <button id="btn-host" style="background:#f4f4f5; color:#09090b;">Entrar como MESTRE (Criar Sala)</button>
       <div style="text-align:center; font-size:0.8rem; color:#71717a">— OU ENTRAR COMO JOGADOR —</div>
       <input id="in-code" placeholder="Código da Sala do Mestre">
       <button id="btn-join" class="sec">Entrar na Sala</button>
+      <div style="font-size:0.72rem; color:#71717a; line-height:1.35;">Jogadores: use sempre o mesmo nick e senha. Primeira vez? Escolha qualquer um dos dois — a conta é criada sozinha e sua ficha fica salva nela, sem duplicar.</div>
       <button onclick="clearLocalStorage()" class="sec" style="font-size:0.75rem; color:#ef4444; margin-top:6px;">Limpar Dados / Nova Campanha</button>
     </div>
   </div>
@@ -283,6 +286,10 @@
         <div id="gm-player-sheet-editor" style="display:none; flex-direction:column; gap:8px;">
           <div id="gm-editing-player-title" style="font-weight:bold; color:#f4f4f5; font-size:0.85rem;">Editando Ficha</div>
           <div style="font-size:0.72rem; color:#a1a1aa;">Qualquer alteração aqui aparece na hora na ficha do jogador.</div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="sec" style="flex:1; font-size:0.72rem;" onclick="accResetPass()">🔑 Redefinir senha</button>
+            <button type="button" class="sec" style="flex:1; font-size:0.72rem; color:#ef4444;" onclick="accDelete()">🗑️ Excluir conta</button>
+          </div>
           <div id="gm-cat-editor"></div>
         </div>
       </div>
@@ -360,6 +367,7 @@ let currentRoomCode = '';
 const sheet = { skills: [], flaws: [], echos: [] };
 let npcBank = [];
 let playerSheets = {};
+let myPass = '', autoReconnectTries = 0, autoReconnectTimer = null;
 // Leitura segura dos campos antigos (f-*/a-*): a ficha Cataclysm substituiu esses campos
 const fld = id => document.getElementById(id) || { value: '', options: [], style: {} };
 let selectedEditingPlayerId = null;
@@ -561,7 +569,7 @@ function loadFromLocalStorage() {
 
 function clearLocalStorage() {
   if (confirm("Deseja limpar todos os dados salvos e iniciar uma nova campanha/personagem?")) {
-    localStorage.removeItem('shadow_slave_rpg_data');
+    ['shadow_slave_rpg_data', 'cat_full_v2', 'ss_accounts_v1', 'ss_login_v1'].forEach(k => localStorage.removeItem(k));
     location.reload();
   }
 }
@@ -669,8 +677,20 @@ function saturateCore() {
 function initApp(gmMode) {
   const codeInput = document.getElementById('in-code').value.trim();
   if (!gmMode && !codeInput) return alert("Cole o código da sala do Mestre!");
+  const nickInput = document.getElementById('in-name').value.trim();
+  const passInput = document.getElementById('in-pass').value;
+  if (!gmMode && !nickInput) return alert("Digite seu nick!");
+  if (!gmMode && !passInput) return alert("Digite sua senha. Na primeira vez, escolha qualquer uma: a conta é criada automaticamente.");
   isGM = gmMode;
-  myName = document.getElementById('in-name').value.trim() || (isGM ? 'Mestre' : 'Sleeper');
+  myName = nickInput || (isGM ? 'Mestre' : 'Sleeper');
+  myPass = passInput;
+  window.__authRejected = false;
+  autoReconnectTries = 0;
+  try {
+    const rem = document.getElementById('in-remember');
+    if (!gmMode && rem && rem.checked) localStorage.setItem('ss_login_v1', JSON.stringify({ nick: nickInput, pass: passInput }));
+    else localStorage.removeItem('ss_login_v1');
+  } catch (e) {}
   document.getElementById('login').style.display = 'none';
 
   if (!isGM) {
@@ -734,21 +754,24 @@ function setupPeer() {
     } else {
       document.getElementById('room-display').innerText = currentRoomCode;
       updateStatusUI('Online (Conectando à sala...)', '#f59e0b');
-      hostConn = peer.connect(currentRoomCode);
+      const myConn = peer.connect(currentRoomCode);
+      hostConn = myConn;
 
-      hostConn.on('open', () => {
-        hostConn.send({ t: 'join', id: myId, name: myName });
-        updateStatusUI('Online (Conectado ao Mestre!)', '#f4f4f5');
-        sendSheetUpdate();
-        if (battleActive) hostConn.send({ t: 'get-battle-state' });
+      myConn.on('open', () => {
+        // A ficha só é enviada depois que o Mestre confirmar o login (auth-ok)
+        myConn.send({ t: 'join', id: myId, name: myName, pass: myPass });
+        updateStatusUI('Online (Entrando...)', '#f59e0b');
       });
-      hostConn.on('data', d => onNet(currentRoomCode, d));
-      hostConn.on('close', () => {
-        updateStatusUI('Desconectado do Mestre', '#ef4444');
-        alert("Conexão com o Mestre foi perdida.");
+      myConn.on('data', d => onNet(currentRoomCode, d));
+      myConn.on('close', () => {
+        if (hostConn !== myConn || window.__authRejected) return;   // conexão antiga ou acesso negado
+        updateStatusUI('Desconectado do Mestre (reconectando...)', '#ef4444');
+        scheduleAutoReconnect();
       });
-      hostConn.on('error', err => {
+      myConn.on('error', err => {
+        if (hostConn !== myConn) return;
         updateStatusUI('Erro de Conexão', '#ef4444');
+        scheduleAutoReconnect();
       });
     }
   });
@@ -765,7 +788,7 @@ function setupPeer() {
       delete players[c.peer]; 
       delete conns[c.peer]; 
       delete playerSheets[c.peer];
-      if (window.catSheets) delete window.catSheets[c.peer];
+      if (window.accLeft) window.accLeft(c.peer);
       syncPlayers(); 
       updateGMPlayersList();
       updateBossTargetSelect();
@@ -777,6 +800,7 @@ function setupPeer() {
     console.error("Peer error:", err);
     updateStatusUI('Erro: ' + err.type, '#ef4444');
     if (isGM) updateGMStatusUI('Erro: ' + err.type, '#ef4444');
+    else if (['peer-unavailable', 'network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) scheduleAutoReconnect();
   });
 
   peer.on('disconnected', () => {
@@ -788,6 +812,24 @@ function setupPeer() {
 
 function reconnectPeer() {
   setupPeer();
+}
+
+// Reconexão automática do jogador (celular que dormiu, queda de rede...). O login é refeito sozinho
+function scheduleAutoReconnect() {
+  if (isGM || window.__authRejected) return;
+  if (autoReconnectTries >= 6) { updateStatusUI('Desconectado — toque em "Tentar Reconectar"', '#ef4444'); return; }
+  autoReconnectTries++;
+  clearTimeout(autoReconnectTimer);
+  autoReconnectTimer = setTimeout(() => {
+    if (isGM || window.__authRejected) return;
+    if (hostConn && hostConn.open) return;
+    reconnectPeer();
+  }, Math.min(3000 * autoReconnectTries, 15000));
+}
+function autoReconnectNow() {
+  autoReconnectTries = 0;
+  clearTimeout(autoReconnectTimer);
+  reconnectPeer();
 }
 
 function updateStatusUI(statusText, color) {
@@ -839,16 +881,7 @@ function updateWhisperTargets() {
 
 function onNet(sid, d) {
   if (window.catSyncOnNet && window.catSyncOnNet(sid, d)) return;
-  if (d.t === 'join' && isGM) { 
-    players[d.id] = d.name; 
-    syncPlayers(); 
-    updateBossTargetSelect();
-    updateWhisperTargets();
-    pushMsg({ id: 'm'+Date.now(), kind: 'sys', text: `${d.name} entrou na sessão.` }, true); 
-    if (battleActive) {
-      c.send({ t: 'battle-sync', boss: bossData });
-    }
-  }
+  if (d.t === 'join' && isGM) { handleJoin(sid, d); }
   else if (d.t === 'plist') { 
     players = d.list; 
     updatePlayersUI(); 
@@ -897,6 +930,27 @@ function onNet(sid, d) {
   else if (d.t === 'player-combat-action' && isGM) {
     handlePlayerCombatAction(sid, d.action);
   }
+}
+
+// Login do jogador: confere nick+senha (cria a conta na 1ª vez) e devolve a ficha salva
+async function handleJoin(sid, d) {
+  const conn = conns[sid];
+  const r = window.accAuth ? await window.accAuth(sid, d) : { ok: false, reason: 'Módulo de contas ausente.' };
+  if (!r.ok) {
+    if (conn && conn.open) conn.send({ t: 'auth-fail', reason: r.reason });
+    setTimeout(() => { try { conn && conn.close(); } catch (e) {} }, 400);
+    return;
+  }
+  players[sid] = r.name;
+  syncPlayers();
+  updateBossTargetSelect();
+  updateWhisperTargets();
+  updateGMPlayersList();
+  if (conn && conn.open) {
+    conn.send({ t: 'auth-ok', name: r.name, sheet: r.sheet });
+    if (battleActive) conn.send({ t: 'battle-sync', boss: bossData });
+  }
+  pushMsg({ id: 'm'+Date.now(), kind: 'sys', text: r.created ? `${r.name} entrou na sessão (conta criada).` : `${r.name} voltou para a sessão.` }, true);
 }
 
 function bcast(d, ex) { Object.values(conns).forEach(c => { if (c.open && c.peer !== ex) c.send(d); }); }
@@ -1050,7 +1104,7 @@ function updateGMPlayersList() {
   const listEl = document.getElementById('gm-players-select-list');
   if (!listEl) return;
   const sheets = window.catSheets || {};
-  const ids = Object.keys(sheets);
+  const ids = Object.keys(sheets).sort((a, b) => (sheets[b].online ? 1 : 0) - (sheets[a].online ? 1 : 0) || a.localeCompare(b));
   const editor = document.getElementById('gm-player-sheet-editor');
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   if (selectedEditingPlayerId && !sheets[selectedEditingPlayerId]) {
@@ -1058,17 +1112,18 @@ function updateGMPlayersList() {
     if (editor) editor.style.display = 'none';
   }
   if (ids.length === 0) {
-    listEl.innerHTML = '<div style="font-size:0.8rem; color:#71717a">Nenhum jogador enviou ficha ainda.</div>';
+    listEl.innerHTML = '<div style="font-size:0.8rem; color:#71717a">Nenhum jogador com conta ainda.</div>';
     if (editor) editor.style.display = 'none';
     return;
   }
   listEl.innerHTML = ids.map(id => {
-    const d = sheets[id].data || {};
-    const nm = d['c-nome'] || sheets[id].name || id;
+    const e = sheets[id], d = e.data || {};
+    const nm = d['c-nome'] ? `${esc(e.name)} — ${esc(d['c-nome'])}` : esc(e.name);
     const sel = id === selectedEditingPlayerId ? ' border-color:#f4f4f5;' : '';
+    const info = d['c-hp'] !== undefined ? `Vida ${esc(d['c-hp'])}/${esc(d['c-mhp'])} | San ${esc(d['c-san'])}/${esc(d['c-msan'])}` : 'sem ficha ainda';
     return `<button class="sec" data-id="${esc(id)}" style="text-align:left; padding:6px 10px; font-size:0.8rem; display:flex; justify-content:space-between; gap:8px;${sel}" onclick="selectPlayerToEdit(this.dataset.id)">
-      <span>👤 ${esc(nm)}</span>
-      <span style="font-size:0.7rem; color:#f4f4f5;">Vida ${esc(d['c-hp'])}/${esc(d['c-mhp'])} | San ${esc(d['c-san'])}/${esc(d['c-msan'])}</span>
+      <span>${e.online ? '🟢' : '⚪'} ${nm}</span>
+      <span style="font-size:0.7rem; color:#f4f4f5;">${info}</span>
     </button>`;
   }).join('');
 }
@@ -1202,10 +1257,7 @@ function executeBossAttack(atkIdx) {
   if (bossData.frenzy) dmg = Math.round(dmg * 1.3);
 
   let targetName = 'Todos os Jogadores';
-  if (targetId !== 'all') {
-    const s = playerSheets[targetId];
-    if (s) targetName = s.name || targetId;
-  }
+  if (targetId !== 'all') targetName = players[targetId] || targetId;
 
   const msg = {
     id: 'm'+Date.now()+Math.random(),
@@ -2697,11 +2749,139 @@ window.initCataclysmFull = function() {
   }
 })();
 </script>
-<!-- CATACLYSM☪ — SINCRONIZAÇÃO DA FICHA COM O MESTRE (PeerJS) -->
+<!-- CONTAS (NICK + SENHA) E SINCRONIZAÇÃO DA FICHA CATACLYSM☪ COM O MESTRE -->
 <script>
 (function() {
-  window.catSheets = {};   // Mestre: fichas recebidas { idDoPeer: { name, data } }
-  let sendTimer = null, patchTimer = null, pending = {}, editorBuilt = false;
+  // O Mestre é quem guarda as contas (neste navegador): { nick, salt, hash, sheet }. A ficha pertence à conta,
+  // não à conexão — por isso entrar de novo com o mesmo nick nunca cria ficha repetida.
+  const ACC_KEY = 'ss_accounts_v1';
+  let accounts = {};
+  try { accounts = JSON.parse(localStorage.getItem(ACC_KEY) || '{}') || {}; } catch (e) { accounts = {}; }
+  const nickBySid = {};   // conexão -> chave da conta (só quem fez login)
+  const fails = {};
+  let sendTimer = null, patchTimer = null, saveTimer = null, pending = {}, editorBuilt = false;
+
+  const norm = s => String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toLowerCase();
+  function flushAccounts() { clearTimeout(saveTimer); if (typeof isGM === 'undefined' || !isGM) return; try { localStorage.setItem(ACC_KEY, JSON.stringify(accounts)); } catch (e) {} }
+  function saveAccounts() { clearTimeout(saveTimer); saveTimer = setTimeout(flushAccounts, 300); }
+  window.addEventListener('pagehide', flushAccounts);
+  function sidOf(key) { for (const s in nickBySid) if (nickBySid[s] === key) return s; return null; }
+  function cleanSheet(o) {
+    const r = {};
+    if (!o || typeof o !== 'object') return r;
+    Object.keys(o).slice(0, 200).forEach(k => { if (/^[A-Za-z0-9_-]{1,40}$/.test(k)) r[k] = String(o[k]).slice(0, 5000); });
+    return r;
+  }
+
+  window.catSheets = {};   // visão do Mestre: { chave: { name, data, online } }
+  function syncEntry(key) {
+    const a = accounts[key];
+    if (!a) { delete window.catSheets[key]; return; }
+    if (!a.sheet) a.sheet = null;
+    window.catSheets[key] = { name: a.nick, data: a.sheet || {}, online: !!sidOf(key) };
+  }
+  Object.keys(accounts).forEach(syncEntry);
+
+  // ---------- senha ----------
+  function randomSalt() {
+    const a = new Uint8Array(12);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a); else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+    return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function hashPass(salt, key, pass) {
+    const text = salt + '|' + key + '|' + pass;
+    if (window.crypto && crypto.subtle) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return 's2:' + Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+    }
+    // alternativa para páginas abertas fora de https/localhost (sem crypto.subtle)
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < text.length; i++) { const ch = text.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 'c1:' + (h2 >>> 0).toString(16) + (h1 >>> 0).toString(16);
+  }
+  function badPass(key) {
+    const f = fails[key] || (fails[key] = { n: 0, until: 0 });
+    if (++f.n >= 5) { f.n = 0; f.until = Date.now() + 30000; }
+    return { ok: false, reason: 'Senha incorreta para este nick.' };
+  }
+
+  function dropConnection(sid, reason) {
+    const c = (typeof conns !== 'undefined') ? conns[sid] : null;
+    delete nickBySid[sid];
+    if (typeof players !== 'undefined') delete players[sid];
+    if (c) {
+      try { if (c.open) c.send({ t: 'auth-fail', reason: reason }); } catch (e) {}
+      setTimeout(() => { try { c.close(); } catch (e) {} }, 300);
+      delete conns[sid];
+    }
+  }
+
+  // ---------- MESTRE: login ----------
+  window.accAuth = async function(sid, d) {
+    const nick = String(d.name || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+    const pass = String(d.pass || '').slice(0, 100);
+    const key = norm(nick);
+    if (!key) return { ok: false, reason: 'Informe um nick.' };
+    if (!pass) return { ok: false, reason: 'Informe a senha.' };
+    const f = fails[key];
+    if (f && f.until > Date.now()) return { ok: false, reason: 'Muitas tentativas erradas. Aguarde 30 segundos e tente de novo.' };
+
+    let acc = accounts[key], created = false;
+    if (!acc || !acc.hash) {
+      // conta nova, ou senha redefinida pelo Mestre: a senha digitada agora vira a senha da conta
+      const salt = randomSalt();
+      const hash = await hashPass(salt, key, pass);
+      acc = accounts[key];
+      if (!acc) { acc = accounts[key] = { nick: nick, salt: salt, hash: hash, sheet: null }; created = true; }
+      else if (!acc.hash) { acc.salt = salt; acc.hash = hash; }
+      else if ((await hashPass(acc.salt, key, pass)) !== acc.hash) return badPass(key);
+    } else if ((await hashPass(acc.salt, key, pass)) !== acc.hash) {
+      return badPass(key);
+    }
+    delete fails[key];
+
+    // mesmo nick já conectado (aba/aparelho antigo ou conexão "zumbi"): derruba a antiga, nunca duplica
+    const old = sidOf(key);
+    if (old && old !== sid) dropConnection(old, 'Este nick entrou em outro aparelho ou aba.');
+    nickBySid[sid] = key;
+    syncEntry(key);
+    saveAccounts();
+    return { ok: true, name: acc.nick, key: key, created: created, sheet: acc.sheet };
+  };
+
+  window.accLeft = function(sid) {
+    const key = nickBySid[sid];
+    if (!key) return;
+    delete nickBySid[sid];
+    if (!sidOf(key)) syncEntry(key);   // marca offline; a ficha continua guardada na conta
+  };
+
+  window.accResetPass = function() {
+    const key = selectedEditingPlayerId;
+    if (!key || !accounts[key]) return alert('Selecione um jogador.');
+    if (!confirm('Redefinir a senha de ' + accounts[key].nick + '? Na próxima entrada, a senha digitada vira a nova senha.')) return;
+    accounts[key].hash = null;
+    flushAccounts();
+    alert('Pronto. A ficha foi mantida; peça para ' + accounts[key].nick + ' entrar com a nova senha.');
+  };
+
+  window.accDelete = function() {
+    const key = selectedEditingPlayerId;
+    if (!key || !accounts[key]) return alert('Selecione um jogador.');
+    if (!confirm('Excluir a conta e a ficha de ' + accounts[key].nick + '? Isso não pode ser desfeito.')) return;
+    const sid = sidOf(key);
+    if (sid) dropConnection(sid, 'Sua conta foi excluída pelo Mestre.');
+    delete accounts[key];
+    delete window.catSheets[key];
+    flushAccounts();
+    selectedEditingPlayerId = null;
+    const ed = document.getElementById('gm-player-sheet-editor');
+    if (ed) ed.style.display = 'none';
+    if (typeof syncPlayers === 'function') syncPlayers();
+    if (typeof updateGMPlayersList === 'function') updateGMPlayersList();
+  };
 
   // ---------- JOGADOR -> MESTRE: estado completo da ficha ----------
   window.catSyncSend = function(now) {
@@ -2748,44 +2928,93 @@ window.initCataclysmFull = function() {
   function onEdit(e) {
     const el = e.target;
     const id = (typeof selectedEditingPlayerId !== 'undefined') ? selectedEditingPlayerId : null;
-    if (!el.id || el.id.indexOf('gm-') !== 0 || !id || !window.catSheets[id]) return;
+    const entry = id ? window.catSheets[id] : null;
+    if (!el.id || el.id.indexOf('gm-') !== 0 || !entry || !accounts[id]) return;
     const k = el.id.slice(3);
-    window.catSheets[id].data[k] = el.value;
+    entry.data[k] = el.value;
+    accounts[id].sheet = entry.data;   // fica guardado na conta mesmo com o jogador offline
+    saveAccounts();
     pending[k] = el.value;
     clearTimeout(patchTimer);
     patchTimer = setTimeout(window.catGMFlush, 150);
   }
 
-  // MESTRE -> JOGADOR: só os campos alterados
+  // MESTRE -> JOGADOR: só os campos alterados (se o jogador estiver offline, recebe ao entrar)
   window.catGMFlush = function() {
     clearTimeout(patchTimer);
     const patch = pending; pending = {};
     const id = (typeof selectedEditingPlayerId !== 'undefined') ? selectedEditingPlayerId : null;
     if (!id || !Object.keys(patch).length) return;
-    const conn = conns[id];
+    const sid = sidOf(id);
+    const conn = sid ? conns[sid] : null;
     if (conn && conn.open) conn.send({ t: 'cat-patch', patch: patch });
     if (typeof updateGMPlayersList === 'function') updateGMPlayersList();
   };
 
-  // ---------- Entrada de mensagens de rede (chamado pelo onNet) ----------
+  // ---------- mensagens de rede (chamado no início do onNet) ----------
   window.catSyncOnNet = function(sid, d) {
     if (d.t === 'cat-sheet') {
       if (typeof isGM === 'undefined' || !isGM) return true;
-      window.catSheets[sid] = { name: d.name, data: d.data || {} };   // chave = conexão real, não o id informado
+      const key = nickBySid[sid];
+      if (!key || !accounts[key]) return true;          // só aceita ficha de quem fez login
+      accounts[key].sheet = cleanSheet(d.data);
+      syncEntry(key);
+      saveAccounts();
       if (typeof updateGMPlayersList === 'function') updateGMPlayersList();
-      if (typeof selectedEditingPlayerId !== 'undefined' && selectedEditingPlayerId === sid) {
-        window.catGMFill(sid);
+      if (typeof selectedEditingPlayerId !== 'undefined' && selectedEditingPlayerId === key) {
+        window.catGMFill(key);
         const title = document.getElementById('gm-editing-player-title');
-        if (title) title.innerText = 'Editando Ficha de: ' + ((d.data && d.data['c-nome']) || d.name || sid);
+        if (title) title.innerText = 'Editando Ficha de: ' + accounts[key].nick + (accounts[key].sheet['c-nome'] ? ' — ' + accounts[key].sheet['c-nome'] : '');
       }
       return true;
     }
     if (d.t === 'cat-patch') {
-      if (typeof isGM !== 'undefined' && !isGM && window.catApply) window.catApply(d.patch || {});
+      if (typeof isGM !== 'undefined' && !isGM && window.catApply) window.catApply(cleanSheet(d.patch));
+      return true;
+    }
+    if (d.t === 'auth-ok') {
+      if (typeof isGM !== 'undefined' && isGM) return true;
+      window.__authRejected = false;
+      autoReconnectTries = 0;
+      if (d.name) { myName = d.name; players[myId] = myName; }
+      updateStatusUI('Online (Conectado ao Mestre!)', '#f4f4f5');
+      if (d.sheet && window.catApply) window.catApply(cleanSheet(d.sheet));   // ficha salva na conta (vale em qualquer aparelho)
+      window.catSyncSend(true);                                                // e devolve o estado completo
+      return true;
+    }
+    if (d.t === 'auth-fail') {
+      if (typeof isGM !== 'undefined' && isGM) return true;
+      window.__authRejected = true;
+      clearTimeout(autoReconnectTimer);
+      try { if (hostConn) hostConn.close(); } catch (e) {}
+      try { if (peer) peer.destroy(); } catch (e) {}
+      updateStatusUI('Acesso negado', '#ef4444');
+      const login = document.getElementById('login');
+      if (login) login.style.display = 'flex';
+      alert(d.reason || 'Acesso negado.');
       return true;
     }
     return false;
   };
+
+  // ---------- celular que volta do repouso: reconecta e refaz o login sozinho ----------
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (typeof isGM === 'undefined' || isGM || window.__authRejected) return;
+    const login = document.getElementById('login');
+    if (!login || login.style.display !== 'none') return;
+    if (!hostConn || !hostConn.open) autoReconnectNow();
+  });
+
+  // ---------- preenche nick/senha lembrados ----------
+  try {
+    const s = JSON.parse(localStorage.getItem('ss_login_v1') || 'null');
+    if (s) {
+      const n = document.getElementById('in-name'), p = document.getElementById('in-pass');
+      if (n && s.nick) n.value = s.nick;
+      if (p && s.pass) p.value = s.pass;
+    }
+  } catch (e) {}
 })();
 </script>
 <!-- MÓDULO: LEITOR DO LIVRO PDF INTEGRAL DENTRO DO APP -->
@@ -2891,6 +3120,9 @@ window.initCataclysmFull = function() {
     .chat-input-bar #chat-msg { flex: 1 1 auto; min-width: 0; font-size: 16px; padding: 9px; }
     .chat-input-bar button { padding: 9px 12px; flex-shrink: 0; }
     #combat-action-bar .combat-btn { flex: 1 1 45%; }
+
+    .login-box { width: 92%; max-width: 350px; }
+    .login-box input:not([type=checkbox]) { font-size: 16px; }
 
     /* Campos com 16px evitam o zoom automático do iPhone ao tocar */
     #cat-sheet input, #cat-sheet select, #cat-sheet textarea,

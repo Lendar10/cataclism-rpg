@@ -102,6 +102,7 @@
     <div><strong style="color:#f4f4f5">SHADOW SLAVE</strong> — Mesa Narrativa</div>
     <div class="header-actions" style="display:flex; align-items:center; gap:12px; font-size:0.8rem;">
       <button id="sound-toggle-btn" class="sec" onclick="toggleSound()" style="padding:2px 8px; font-size:0.75rem;">🔊 Som: ON</button>
+      <button id="notify-toggle-btn" class="sec" onclick="toggleNotify()" style="padding:2px 8px; font-size:0.75rem;">🔕 Avisos: OFF</button>
       <span>Status: <strong id="global-status" style="color:#a1a1aa">Offline</strong></span>
       <span>Sala: <strong id="room-display" style="color:#f4f4f5; user-select:all">Offline</strong></span>
       <button onclick="clearLocalStorage()" class="sec" style="padding:2px 6px; font-size:0.7rem; color:#ef4444;">Reset Dados</button>
@@ -207,6 +208,7 @@
         <button id="tab-btn-npcs" onclick="switchGMTab('npcs')" class="sec" style="flex:1; font-size:0.7rem; padding:5px 2px;">NPCs</button>
         <button id="tab-btn-players" onclick="switchGMTab('players')" class="sec" style="flex:1; font-size:0.7rem; padding:5px 2px;">Fichas</button>
         <button id="tab-btn-battle" onclick="switchGMTab('battle')" class="sec" style="flex:1; font-size:0.7rem; padding:5px 2px;">Batalha</button>
+        <button id="tab-btn-session" onclick="switchGMTab('session')" class="sec" style="flex:1; font-size:0.7rem; padding:5px 2px;">Sessão</button>
       </div>
 
       <!-- ABA 1: CENA & MÚSICA -->
@@ -313,13 +315,26 @@
         <button onclick="ccEnemyAttack()" style="background:#27272a; color:#f4f4f5;">⚔️ Atacar</button>
         <div id="cc-effects" style="font-size:0.75rem; color:#a1a1aa;"></div>
       </div>
+
+      <!-- ABA 5: SESSÃO E CAMPANHA (histórico, resumo, backup) -->
+      <div id="gm-tab-session" style="display:none; flex-direction:column; gap:8px;">
+        <div class="sec-title">Sessão e campanha</div>
+        <div id="sess-current" style="font-size:0.8rem; color:#a1a1aa; line-height:1.4;"></div>
+        <button onclick="sessEnd()" style="background:#ef4444; color:#fff;">🏁 Encerrar sessão e gerar resumo</button>
+        <div class="sec-title" style="margin-top:4px">Sessões salvas</div>
+        <div id="sess-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+        <div class="sec-title" style="margin-top:4px">Backup da campanha</div>
+        <button class="sec" onclick="sessBackup()">💾 Baixar backup (.json)</button>
+        <label class="sec" style="cursor:pointer; text-align:center; padding:8px; border:1px solid #3f3f46; border-radius:6px; font-size:0.85rem;">📂 Restaurar backup<input type="file" id="sess-restore" accept=".json,application/json" style="display:none;"></label>
+        <div style="font-size:0.72rem; color:#71717a; line-height:1.4;">O histórico (com imagens), as contas e as fichas ficam guardados neste navegador. Baixe o backup de vez em quando.</div>
+      </div>
     </div>
   </div>
 
   <!-- Barra de abas (só aparece no celular, ver @media no fim do arquivo) -->
   <nav id="mobile-nav" aria-label="Navegação">
     <button type="button" data-tab="chat" class="active">💬 Chat</button>
-    <button type="button" data-tab="sheet">📜 Ficha</button>
+    <button type="button" data-tab="sheet">📜 Ficha/Notas</button>
     <button type="button" data-tab="gm">👥 Sala / Mestre</button>
   </nav>
 
@@ -874,7 +889,7 @@ async function handleJoin(sid, d) {
   updateWhisperTargets();
   updateGMPlayersList();
   if (conn && conn.open) {
-    conn.send({ t: 'auth-ok', name: r.name, sheet: r.sheet });
+    conn.send({ t: 'auth-ok', name: r.name, sheet: r.sheet, notes: r.notes });
     if (window.ccSendState) window.ccSendState(sid);
   }
   pushMsg({ id: 'm'+Date.now(), kind: 'sys', text: r.created ? `${r.name} entrou na sessão (conta criada).` : `${r.name} voltou para a sessão.` }, true);
@@ -909,56 +924,16 @@ function applySheetOverride(s) {
 
 // GM Tabs Switcher
 function switchGMTab(tabName) {
-  const tScene = document.getElementById('gm-tab-scene');
-  const tNpcs = document.getElementById('gm-tab-npcs');
-  const tPlayers = document.getElementById('gm-tab-players');
-  const tBattle = document.getElementById('gm-tab-battle');
-  const bScene = document.getElementById('tab-btn-scene');
-  const bNpcs = document.getElementById('tab-btn-npcs');
-  const bPlayers = document.getElementById('tab-btn-players');
-  const bBattle = document.getElementById('tab-btn-battle');
-
-  tScene.style.display = 'none';
-  tNpcs.style.display = 'none';
-  tPlayers.style.display = 'none';
-  tBattle.style.display = 'none';
-  bScene.className = 'tab-btn sec';
-  bNpcs.className = 'tab-btn sec';
-  bPlayers.className = 'tab-btn sec';
-  bBattle.className = 'tab-btn sec';
-  bScene.style.background = '#222222';
-  bScene.style.color = '#f4f4f5';
-  bNpcs.style.background = '#222222';
-  bNpcs.style.color = '#f4f4f5';
-  bPlayers.style.background = '#222222';
-  bPlayers.style.color = '#f4f4f5';
-  bBattle.style.background = '#222222';
-  bBattle.style.color = '#f4f4f5';
-
-  if (tabName === 'scene') {
-    tScene.style.display = 'flex';
-    bScene.className = 'tab-btn';
-    bScene.style.background = '#f4f4f5';
-    bScene.style.color = '#09090b';
-  } else if (tabName === 'npcs') {
-    tNpcs.style.display = 'flex';
-    bNpcs.className = 'tab-btn';
-    bNpcs.style.background = '#f4f4f5';
-    bNpcs.style.color = '#09090b';
-    renderNpcBank();
-  } else if (tabName === 'players') {
-    tPlayers.style.display = 'flex';
-    bPlayers.className = 'tab-btn';
-    bPlayers.style.background = '#f4f4f5';
-    bPlayers.style.color = '#09090b';
-    updateGMPlayersList();
-  } else if (tabName === 'battle') {
-    tBattle.style.display = 'flex';
-    bBattle.className = 'tab-btn';
-    bBattle.style.background = '#f4f4f5';
-    bBattle.style.color = '#09090b';
-    if (window.ccRefreshTargets) window.ccRefreshTargets();
-  }
+  ['scene', 'npcs', 'players', 'battle', 'session'].forEach(n => {
+    const panel = document.getElementById('gm-tab-' + n), btn = document.getElementById('tab-btn-' + n);
+    const on = n === tabName;
+    if (panel) panel.style.display = on ? 'flex' : 'none';
+    if (btn) { btn.className = on ? 'tab-btn' : 'tab-btn sec'; btn.style.background = on ? '#f4f4f5' : '#222222'; btn.style.color = on ? '#09090b' : '#f4f4f5'; }
+  });
+  if (tabName === 'npcs') renderNpcBank();
+  else if (tabName === 'players') updateGMPlayersList();
+  else if (tabName === 'battle') { if (window.ccRefreshTargets) window.ccRefreshTargets(); }
+  else if (tabName === 'session') { if (window.sessRender) window.sessRender(); }
 }
 
 // NPC Bank Functions
@@ -1196,7 +1171,7 @@ function renderMsg(m) {
 }
 
 function editMsg(msgId) {
-  const el = document.querySelector(`#${msgId} .msg-body`);
+  const _mb = document.getElementById(msgId); const el = _mb ? _mb.querySelector('.msg-body') : null;
   if (!el) return;
   const isNpc = el.closest('.msg').classList.contains('npc');
   const novo = prompt("Editar mensagem:", isNpc ? el.innerHTML : el.innerText);
@@ -1208,7 +1183,7 @@ function editMsg(msgId) {
 }
 
 function applyEdit(msgId, newText) {
-  const el = document.querySelector(`#${msgId} .msg-body`);
+  const _mb = document.getElementById(msgId); const el = _mb ? _mb.querySelector('.msg-body') : null;
   if (el) {
     if (el.closest('.msg').classList.contains('npc')) {
       el.innerHTML = newText;
@@ -1487,7 +1462,7 @@ function renderEchos() {
   setInterval(updateTurnUI, 1500);
 })();
 </script>
-<!-- MÓDULO: NOTAS SECRETAS DO MESTRE + EFEITOS DE TELA -->
+<!-- MÓDULO: EFEITOS DE TELA -->
 <style>
   @keyframes screenShake {
     0%, 100% { transform: translate(0, 0); }
@@ -1550,17 +1525,8 @@ function renderEchos() {
         <button type="button" id="btn-fx-blood">🩸 Sangue</button>
         <button type="button" id="btn-fx-shadow">🌑 Sombras</button>
       </div>
-      <div style="font-size:0.75rem; font-weight:bold; color:#a1a1aa; text-transform:uppercase; margin-top:4px;">Notas Secretas do Mestre (Auto-Save)</div>
-      <textarea id="gm-private-notes" rows="4" placeholder="Escreva seu roteiro, segredos de NPCs ou ideias aqui (só você vê)..."></textarea>
     `;
     gmPanel.appendChild(box);
-
-    // Auto-save instantâneo do Bloco de Notas Secreto
-    const notesEl = document.getElementById('gm-private-notes');
-    notesEl.value = localStorage.getItem('ss_gm_secret_notes') || '';
-    notesEl.addEventListener('input', () => {
-      localStorage.setItem('ss_gm_secret_notes', notesEl.value);
-    });
 
     // Dispara o efeito localmente e envia o comando pelo chat para sincronizar com os celulares
     const sendFX = (type, label) => {
@@ -2633,7 +2599,7 @@ window.initCataclysmFull = function() {
     nickBySid[sid] = key;
     syncEntry(key);
     saveAccounts();
-    return { ok: true, name: acc.nick, key: key, created: created, sheet: acc.sheet };
+    return { ok: true, name: acc.nick, key: key, created: created, sheet: acc.sheet, notes: acc.notes || null };
   };
 
   window.accLeft = function(sid) {
@@ -2738,6 +2704,10 @@ window.initCataclysmFull = function() {
     if (typeof updateGMPlayersList === 'function') updateGMPlayersList();
   };
 
+  // ---------- ganchos para backup/restauração ----------
+  window.accFlush = flushAccounts;
+  window.accSnapshot = () => JSON.parse(JSON.stringify(accounts));
+
   // ---------- ganchos para o combate ----------
   window.accKeyOf = sid => nickBySid[sid] || null;
   window.accData = key => (accounts[key] && accounts[key].sheet) || {};
@@ -2776,6 +2746,17 @@ window.initCataclysmFull = function() {
       }
       return true;
     }
+    if (d.t === 'notes') {
+      if (typeof isGM === 'undefined' || !isGM) return true;
+      const key = nickBySid[sid];
+      if (!key || !accounts[key]) return true;
+      const ts = parseInt(d.ts, 10) || 0;
+      if (!accounts[key].notes || ts >= (accounts[key].notes.ts || 0)) {
+        accounts[key].notes = { text: String(d.text == null ? '' : d.text).slice(0, 20000), ts: ts };
+        saveAccounts();
+      }
+      return true;
+    }
     if (d.t === 'cat-patch') {
       if (typeof isGM !== 'undefined' && !isGM && window.catApply) window.catApply(cleanSheet(d.patch));
       return true;
@@ -2787,6 +2768,7 @@ window.initCataclysmFull = function() {
       if (d.name) { myName = d.name; players[myId] = myName; }
       updateStatusUI('Online (Conectado ao Mestre!)', '#f4f4f5');
       if (d.sheet && window.catApply) window.catApply(cleanSheet(d.sheet));   // ficha salva na conta (vale em qualquer aparelho)
+      if (window.notesOnAuth) window.notesOnAuth(d.notes);                    // anotações pessoais da conta
       window.catSyncSend(true);                                                // e devolve o estado completo
       return true;
     }
@@ -2967,10 +2949,11 @@ window.initCataclysmFull = function() {
   // ---------- Mestre: controles ----------
   window.ccToggle = () => {
     cc.active = !cc.active; cc.bonus = {}; cc.defend = {};
+    if (window.sessEvent) window.sessEvent(cc.active ? 'cc-start' : 'cc-end', { enemies: cc.enemies.map(e => ({ name: e.name, hp: e.hp, mhp: e.mhp })) });
     say(cc.active ? '⚔️ <b>COMBATE INICIADO!</b> Rolem 4dF + Lutar ou Atirar: atacar, habilidade, defesa total ou manobra.' : '🏳️ <b>O combate foi encerrado.</b>');
     broadcast();
   };
-  window.ccNewRound = () => { cc.defend = {}; say('🔔 <b>Nova rodada.</b> As defesas totais terminaram.'); broadcast(); };
+  window.ccNewRound = () => { cc.defend = {}; if (window.sessEvent) window.sessEvent('cc-round', {}); say('🔔 <b>Nova rodada.</b> As defesas totais terminaram.'); broadcast(); };
   window.ccSetGmDest = v => { cc.gmDestino = Math.max(0, int(v)); save(); };
   window.ccAddEnemy = () => {
     const name = $('cc-n-name').value.trim();
@@ -2980,6 +2963,7 @@ window.initCataclysmFull = function() {
     cc.enemies.push({ id: 'e' + Date.now().toString(36) + Math.floor(Math.random() * 1000), name: name.slice(0, 40), hp: mhp, mhp: mhp,
       rd: Math.max(0, int($('cc-n-rd').value)), luta: int($('cc-n-luta').value), atirar: int($('cc-n-atirar').value),
       dmg: ($('cc-n-dmg').value.trim() || '1d6').slice(0, 30), def: defRaw === '' ? null : int(defRaw), intent: '' });
+    if (window.sessEvent) window.sessEvent('cc-enemy', { name: name.slice(0, 40) });
     $('cc-n-name').value = '';
     broadcast();
   };
@@ -3138,6 +3122,488 @@ window.initCataclysmFull = function() {
   }
 
   renderHUD(cc); renderGM();
+})();
+</script>
+<!-- NOTAS PESSOAIS (ficha | notas), AVISOS, SESSÃO/HISTÓRICO -->
+<style>
+  #side-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .side-tab { flex: 1; padding: 6px 4px; font-size: 0.78rem; background: #222222; color: #f4f4f5; border: 1px solid #3f3f46; border-radius: 6px; }
+  .side-tab.active, .side-tab.active:hover { background: #f4f4f5; color: #09090b; }
+  #notes-pane { display: none; flex-direction: column; gap: 8px; padding-bottom: 20px; }
+  #my-notes { width: 100%; min-height: 55vh; resize: vertical; line-height: 1.45; }
+  #notes-status { font-size: 0.72rem; color: #71717a; }
+  #sess-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.82); display: flex; align-items: center; justify-content: center; z-index: 10002; padding: 12px; }
+  #sess-modal .box { background: #0d0d0d; border: 1px solid #3f3f46; border-radius: 10px; padding: 14px; width: 100%; max-width: 640px; max-height: 92vh; display: flex; flex-direction: column; gap: 8px; }
+  #sess-modal pre { margin: 0; flex: 1; overflow: auto; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 0.8rem; line-height: 1.45; background: #050505; border: 1px solid #262626; border-radius: 6px; padding: 10px; min-height: 120px; }
+  @media (max-width: 900px) { #my-notes { font-size: 16px; min-height: 50vh; } }
+</style>
+
+<script>
+// ===================== NOTAS PESSOAIS =====================
+(function() {
+  const $ = id => document.getElementById(id);
+  const gm = () => typeof isGM !== 'undefined' && isGM;
+  const left = document.querySelector('.sheet-col'), sheetEl = $('cat-sheet');
+  if (!left || !sheetEl) return;
+
+  const bar = document.createElement('div');
+  bar.id = 'side-tabs';
+  bar.innerHTML = '<button type="button" class="side-tab active" data-v="sheet">📜 Ficha</button><button type="button" class="side-tab" data-v="notes">📝 Notas</button>';
+  left.insertBefore(bar, left.firstChild);
+
+  const pane = document.createElement('div');
+  pane.id = 'notes-pane';
+  pane.innerHTML = '<div class="sec-title" id="notes-title">Anotações pessoais</div>' +
+    '<textarea id="my-notes" placeholder="Escreva o que quiser: pistas, nomes, planos, lembretes..."></textarea>' +
+    '<div id="notes-status"></div>';
+  left.appendChild(pane);
+
+  const ta = $('my-notes'), status = $('notes-status');
+  const lkey = () => 'ss_notes_v1:' + String(typeof myName !== 'undefined' ? myName : '').trim().toLowerCase();
+  const readLocal = () => { try { return JSON.parse(localStorage.getItem(lkey()) || 'null') || { text: '', ts: 0 }; } catch (e) { return { text: '', ts: 0 }; } };
+  const writeLocal = o => { try { localStorage.setItem(lkey(), JSON.stringify(o)); } catch (e) {} };
+  const stamp = () => status.textContent = 'Salvo • ' + ta.value.length.toLocaleString('pt-BR') + ' caracteres' + (gm() ? ' • só você vê; entra no resumo da sessão' : ' • só você vê; fica guardado na sua conta');
+
+  function load() {
+    $('notes-title').textContent = gm() ? 'Notas do Mestre (só você vê)' : 'Anotações pessoais (só você vê)';
+    ta.value = gm() ? (localStorage.getItem('ss_gm_secret_notes') || '') : readLocal().text;
+    stamp();
+  }
+  function show(v) {
+    bar.querySelectorAll('.side-tab').forEach(b => b.classList.toggle('active', b.dataset.v === v));
+    sheetEl.style.display = v === 'sheet' ? '' : 'none';
+    pane.style.display = v === 'notes' ? 'flex' : 'none';
+    if (v === 'notes') load();
+  }
+  bar.addEventListener('click', e => { const b = e.target.closest('.side-tab'); if (b) show(b.dataset.v); });
+
+  let sendT = null;
+  function sendNotes(now) {
+    if (gm()) return;
+    clearTimeout(sendT);
+    const go = () => { if (!hostConn || !hostConn.open) return; const l = readLocal(); hostConn.send({ t: 'notes', text: l.text, ts: l.ts }); };
+    if (now) go(); else sendT = setTimeout(go, 600);
+  }
+  ta.addEventListener('input', () => {
+    if (gm()) { try { localStorage.setItem('ss_gm_secret_notes', ta.value); } catch (e) {} }
+    else { writeLocal({ text: ta.value, ts: Date.now() }); sendNotes(false); }
+    stamp();
+  });
+
+  // Ao entrar: vale a versão mais recente entre a da conta e a deste aparelho
+  window.notesOnAuth = function(srv) {
+    const loc = readLocal();
+    if (srv && (srv.ts || 0) > (loc.ts || 0)) { writeLocal({ text: String(srv.text || ''), ts: srv.ts }); if (document.activeElement !== ta) ta.value = String(srv.text || ''); stamp(); }
+    else if (loc.ts) sendNotes(true);
+  };
+  window.notesShow = show;
+})();
+</script>
+
+<script>
+// ===================== AVISOS (NÍVEL 1: com o app aberto em segundo plano) =====================
+(function() {
+  const KEY = 'ss_notify_v1';
+  let enabled = false;
+  try { enabled = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  let unread = 0;
+  const baseTitle = document.title;
+  const btn = document.getElementById('notify-toggle-btn');
+  const label = () => { if (btn) btn.textContent = enabled ? '🔔 Avisos: ON' : '🔕 Avisos: OFF'; };
+  label();
+  const hidden = () => document.hidden || !document.hasFocus();
+  const gm = () => typeof isGM !== 'undefined' && isGM;
+
+  async function registerSW() { try { if ('serviceWorker' in navigator) await navigator.serviceWorker.register('sw.js'); } catch (e) {} }
+
+  window.toggleNotify = async function() {
+    if (!enabled) {
+      if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
+      enabled = true; registerSW();
+      const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+      if (perm === 'denied') alert('As notificações do sistema estão bloqueadas para este site. Libere nas configurações do navegador para receber avisos fora do app. Enquanto isso, o título da aba e a vibração avisam.');
+      else if (perm === 'unsupported') alert('Este navegador não mostra notificações do sistema (no iPhone, adicione o app à tela inicial). O título da aba e a vibração continuam avisando.');
+    } else enabled = false;
+    try { localStorage.setItem(KEY, enabled ? '1' : '0'); } catch (e) {}
+    label();
+  };
+  if (enabled) registerSW();
+
+  const clear = () => { unread = 0; document.title = baseTitle; };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) clear(); });
+  window.addEventListener('focus', clear);
+
+  async function show(title, body, tag) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const opts = { body: body, tag: tag, renotify: true, vibrate: [120, 60, 120] };
+    try {
+      const reg = ('serviceWorker' in navigator) ? await navigator.serviceWorker.getRegistration() : null;
+      if (reg && reg.showNotification) { await reg.showNotification(title, opts); return; }   // celular (Android) exige service worker
+    } catch (e) {}
+    try { const n = new Notification(title, opts); n.onclick = () => { window.focus(); n.close(); }; } catch (e) {}
+  }
+
+  window.notify = function(title, body, tag) {
+    if (!enabled || !hidden()) return false;
+    unread++; document.title = '(' + unread + ') ' + baseTitle;
+    try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) {}
+    show(title, body, tag || 'ss');
+    return true;
+  };
+
+  const strip = h => { const d = document.createElement('div'); d.innerHTML = h || ''; return (d.textContent || '').replace(/\s+/g, ' ').trim(); };
+  const reEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  // Eventos: sussurro, cena nova do Mestre, combate iniciado, ataque contra você, sua vez
+  window.notifyMsg = function(m) {
+    if (!enabled || !m || !hidden()) return;
+    const mine = m.senderId === myId;
+    if (m.kind === 'whisper') {
+      if (m.targetId === myId && !mine) window.notify('🤫 Sussurro de ' + String(m.sender || '').replace(/ \(Sussurro\)$/, ''), strip(m.text).replace(/^\[SUSSURRO DO FEITIÇO\]\s*/, '').slice(0, 140), 'whisper');
+      return;
+    }
+    if (m.kind === 'npc') { if (!gm() && !mine) window.notify('📜 ' + (m.sender || 'Mestre'), strip(m.text).slice(0, 140), 'scene'); return; }
+    if (m.kind === 'sys' && !gm()) {
+      const t = strip(m.text);
+      if (t.indexOf('COMBATE INICIADO') > -1) { window.notify('⚔️ Combate iniciado!', t.slice(0, 140), 'combat'); return; }
+      const names = [myName]; const cn = document.getElementById('c-nome'); if (cn && cn.value.trim()) names.unshift(cn.value.trim());
+      for (const n of names) {
+        if (new RegExp('^⚔️ .+? ataca ' + reEsc(n) + ' \\(').test(t)) { window.notify('⚔️ Você foi atacado!', t.replace(/^⚔️\s*/, '').slice(0, 160), 'attacked'); return; }
+      }
+      if (t.indexOf('[TURNO] VEZ DE: ' + String(myName).toUpperCase()) > -1) window.notify('⏳ É a sua vez!', 'Descreva sua ação no chat.', 'turn');
+    }
+  };
+})();
+</script>
+
+<script>
+// ===================== SESSÕES, HISTÓRICO (COM IMAGENS), RESUMO E BACKUP — só o Mestre =====================
+(function() {
+  const $ = id => document.getElementById(id);
+  const gm = () => typeof isGM !== 'undefined' && isGM;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const plain = h => { const d = new DOMParser().parseFromString('<div>' + String(h || '') + '</div>', 'text/html'); return (d.body.textContent || '').replace(/\s+/g, ' ').trim(); };
+  const fmtDate = ts => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const fmtDur = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'min' : m + 'min'; };
+
+  // ---------- IndexedDB (guarda texto e imagens) ----------
+  let dbp = null;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise((res, rej) => {
+      if (!window.indexedDB) return rej(new Error('IndexedDB indisponível'));
+      const r = indexedDB.open('ss_campaign_v1', 1);
+      r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('sessions', { keyPath: 'id' }); d.createObjectStore('msgs', { keyPath: 'k' }).createIndex('sid', 'sid'); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    return dbp;
+  }
+  const run = (stores, mode, fn) => db().then(d => new Promise((res, rej) => {
+    const t = d.transaction(stores, mode); let out;
+    try { out = fn(t); } catch (e) { rej(e); return; }
+    t.oncomplete = () => res(out && out.result !== undefined ? out.result : out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  }));
+  const put = (store, obj) => run(store, 'readwrite', t => { t.objectStore(store).put(obj); });
+  const getAll = store => db().then(d => new Promise((res, rej) => { const r = d.transaction(store).objectStore(store).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const msgsOf = sid => db().then(d => new Promise((res, rej) => { const r = d.transaction('msgs').objectStore('msgs').index('sid').getAll(sid); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }))
+    .then(a => a.sort((x, y) => (x.ts - y.ts) || ((x.seq || 0) - (y.seq || 0))));
+  const delSession = sid => run(['sessions', 'msgs'], 'readwrite', t => {
+    t.objectStore('sessions').delete(sid);
+    const c = t.objectStore('msgs').index('sid').openKeyCursor(IDBKeyRange.only(sid));
+    c.onsuccess = () => { const cur = c.result; if (cur) { t.objectStore('msgs').delete(cur.primaryKey); cur.continue(); } };
+  });
+  const clearAll = () => run(['sessions', 'msgs'], 'readwrite', t => { t.objectStore('sessions').clear(); t.objectStore('msgs').clear(); });
+
+  // ---------- gravação do histórico ----------
+  let curP = null, chain = Promise.resolve(), seq = 0, storageError = false;
+  function ensure() {
+    if (curP) return curP;
+    curP = (async () => {
+      const id = localStorage.getItem('ss_cur_session');
+      let s = null;
+      if (id) s = (await getAll('sessions')).find(x => String(x.id) === id && !x.end);
+      if (!s) { s = { id: Date.now(), start: Date.now(), end: null }; await put('sessions', s); localStorage.setItem('ss_cur_session', String(s.id)); }
+      return s;
+    })();
+    return curP;
+  }
+  function record(m) {
+    if (!gm() || !m) return;
+    const rec = { id: m.id, kind: m.kind, sender: m.sender, senderId: m.senderId, targetId: m.targetId, text: m.text, img: m.img, opts: m.opts, ev: m.ev, data: m.data };
+    const n = ++seq;
+    chain = chain.then(async () => {
+      const s = await ensure();
+      rec.sid = s.id; rec.ts = Date.now(); rec.seq = n; rec.k = s.id + ':' + (m.id || ('x' + n));
+      await put('msgs', rec);
+    }).catch(() => { storageError = true; });
+  }
+  window.sessRecord = record;
+  window.sessEvent = (ev, data) => record({ id: 'ev' + Date.now() + Math.random(), kind: 'event', ev: ev, data: data });
+  window.sessEdit = (msgId, newText) => {
+    if (!gm()) return;
+    chain = chain.then(async () => {
+      const s = await ensure(), k = s.id + ':' + msgId;
+      const rec = await db().then(d => new Promise((res, rej) => { const r = d.transaction('msgs').objectStore('msgs').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+      if (rec) { rec.text = newText; await put('msgs', rec); }
+    }).catch(() => {});
+  };
+
+  // ---------- resumo (montado por regras, não por IA) ----------
+  function buildSummary(sess, msgs, accounts, gmNotes) {
+    const end = sess.end || Date.now();
+    const mk = n => ({ n: n, rounds: 1, enemies: {}, names: new Set(), dealt: {}, hitsP: {}, missP: {}, taken: {}, hitsE: 0, missE: 0, styles: [], fallen: [], zero: new Set(), ended: false });
+    const counts = {}, joins = new Set(), scenes = [], choices = [], combats = [];
+    const stat = { styles: [], fails: [], destiny: {}, resLost: {}, manOk: 0, manFail: 0, hurt: {}, fx: {} };
+    let gmCount = 0, whispers = 0, cur = null;
+    const bump = (o, k, v) => { o[k] = (o[k] || 0) + (v == null ? 1 : v); };
+
+    const attackLine = (a, b, t) => {
+      const c = cur;
+      const hit = t.indexOf(' ACERTOU') > -1, style = t.indexOf('sucesso com estilo') > -1;
+      let eff = 0;
+      const di = t.indexOf('Dano ');
+      if (hit && di > -1) { const nums = [...t.slice(di).matchAll(/= (\d+)/g)]; if (nums.length) eff = parseInt(nums[nums.length - 1][1], 10); }
+      const enemyAtk = c ? c.names.has(a) : false;
+      if (!c) { if (t.indexOf('Destino +2') > -1) bump(stat.destiny, a); return; }
+      if (enemyAtk) {
+        if (hit) { bump(c.taken, b, eff); c.hitsE++; if (t.indexOf('chegou a 0 de Vida') > -1) c.zero.add(b); if (style) c.styles.push(a + ' ⭐ contra ' + b); } else c.missE++;
+      } else {
+        if (t.indexOf('Destino +2') > -1) bump(stat.destiny, a);
+        if (hit) { bump(c.dealt, a, eff); bump(c.hitsP, a); if (style) c.styles.push(a + ' ⭐ contra ' + b); if (t.indexOf('☠️ caiu!') > -1) c.fallen.push(b); } else bump(c.missP, a);
+      }
+    };
+
+    const sys = t => {
+      let x;
+      if ((x = t.match(/^(.+?) (?:entrou na sessão|voltou para a sessão)/))) { joins.add(x[1]); return; }
+      if ((x = t.match(/^⚔️ (.+?) ataca (.+?) \((?:Lutar|Atirar)/))) { attackLine(x[1], x[2], t); return; }
+      if ((x = t.match(/^🎲 (.+?) (?:testou|refez, gastando 1 Destino,) (.+?): .*? = (-?\d+)(?: contra dificuldade (\d+): (SUCESSO COM ESTILO|SUCESSO|FALHA))?/))) {
+        if (t.indexOf('refez, gastando 1 Destino') > -1) bump(stat.destiny, x[1]);
+        if (x[5] === 'SUCESSO COM ESTILO') stat.styles.push(x[1] + ': ' + x[2] + ' (' + x[3] + ' contra ' + x[4] + ')');
+        if (x[5] === 'FALHA') stat.fails.push(x[1] + ': ' + x[2] + ' (' + x[3] + ' contra ' + x[4] + ')');
+        return;
+      }
+      if ((x = t.match(/^⭐ (.+?) gastou 1 Ponto de Destino em (.+?): \+2 = (-?\d+)/))) { bump(stat.destiny, x[1]); return; }
+      if ((x = t.match(/^🎯 (.+?) tenta uma manobra/))) { if (t.indexOf('SUCESSO') > -1) stat.manOk++; else stat.manFail++; return; }
+      if ((x = t.match(/^⚡ (.+?) testou (.+?) \(1d6 = (\d)\): (Falhou|Passou)/))) { if (x[4] === 'Falhou') { stat.resLost[x[1]] = stat.resLost[x[1]] || {}; bump(stat.resLost[x[1]], x[2]); } return; }
+      if ((x = t.match(/^🩸 (.+?) recebeu (\d+) de dano/))) { bump(stat.hurt, x[1], parseInt(x[2], 10)); if (cur && t.indexOf('chegou a 0 de Vida') > -1) cur.zero.add(x[1]); return; }
+      if ((x = t.match(/\[CLIMA:(\w+)\]/))) { bump(stat.fx, x[1].toLowerCase()); }
+    };
+    const event = m => {
+      const d = m.data || {};
+      if (m.ev === 'cc-start') { cur = mk(combats.length + 1); (d.enemies || []).forEach(e => { cur.names.add(e.name); cur.enemies[e.name] = { hp: e.hp, mhp: e.mhp }; }); combats.push(cur); }
+      else if (m.ev === 'cc-enemy' && cur) { cur.names.add(d.name); if (!cur.enemies[d.name]) cur.enemies[d.name] = { hp: null, mhp: null }; }
+      else if (m.ev === 'cc-round' && cur) cur.rounds++;
+      else if (m.ev === 'cc-end' && cur) { (d.enemies || []).forEach(e => { cur.names.add(e.name); cur.enemies[e.name] = { hp: e.hp, mhp: e.mhp }; }); cur.ended = true; cur = null; }
+    };
+
+    msgs.forEach(m => {
+      if (m.kind === 'event') { event(m); return; }
+      const t = plain(m.text);
+      if (m.kind === 'player') { bump(counts, m.sender); const ch = t.match(/^👉 Escolheu: "(.+)"$/); if (ch) choices.push([m.sender, ch[1]]); }
+      else if (m.kind === 'npc') { gmCount++; if (String(m.sender || '').indexOf('⚡') !== 0) scenes.push({ who: m.sender, text: t, img: !!m.img }); }
+      else if (m.kind === 'whisper') whispers++;
+      else if (m.kind === 'sys') sys(t);
+    });
+
+    const parts = new Set([...joins, ...Object.keys(counts)]);
+    const L = [];
+    L.push('# Resumo da sessão — ' + new Date(sess.start).toLocaleDateString('pt-BR'));
+    L.push('');
+    L.push('**Início:** ' + fmtDate(sess.start) + ' · **Fim:** ' + fmtDate(end) + ' · **Duração:** ' + fmtDur(end - sess.start));
+    L.push('**Participantes:** ' + (parts.size ? [...parts].join(', ') : '—'));
+    L.push('**Mensagens:** ' + msgs.filter(m => m.kind !== 'event').length + ' (Mestre ' + gmCount + (Object.keys(counts).length ? ', ' + Object.keys(counts).map(k => k + ' ' + counts[k]).join(', ') : '') + ')' + (whispers ? ' · ' + whispers + ' sussurro(s)' : ''));
+    L.push('');
+    L.push('## Cenas e narração do Mestre');
+    if (!scenes.length) L.push('Nenhuma cena registrada.');
+    scenes.slice(0, 30).forEach((s, i) => L.push((i + 1) + '. **' + s.who + ':** ' + (s.text.length > 220 ? s.text.slice(0, 220) + '…' : s.text) + (s.img ? ' 🖼️' : '')));
+    if (scenes.length > 30) L.push('… e mais ' + (scenes.length - 30) + ' cena(s) no histórico completo.');
+    L.push('');
+    L.push('## Escolhas dos jogadores');
+    if (!choices.length) L.push('Nenhuma escolha de opção registrada.');
+    choices.forEach(c => L.push('- **' + c[0] + '**: ' + c[1]));
+    L.push('');
+    L.push('## Combates');
+    if (!combats.length) L.push('Nenhum combate nesta sessão.');
+    combats.forEach(c => {
+      L.push('### Combate ' + c.n + (c.ended ? '' : ' (não foi encerrado)') + ' — ' + c.rounds + ' rodada(s)');
+      const en = Object.keys(c.enemies).map(n => { const e = c.enemies[n]; return n + (e.hp == null ? '' : (e.hp <= 0 ? ' — derrotado' : ' — ' + e.hp + '/' + e.mhp)); });
+      L.push('- **Inimigos:** ' + (en.length ? en.join('; ') : '—'));
+      const dealt = Object.keys(c.dealt).concat(Object.keys(c.missP)).filter((v, i, a) => a.indexOf(v) === i);
+      if (dealt.length) L.push('- **Ataques dos jogadores:** ' + dealt.map(k => k + ': ' + (c.dealt[k] || 0) + ' de dano (' + (c.hitsP[k] || 0) + ' acerto(s), ' + (c.missP[k] || 0) + ' erro(s))').join('; '));
+      const tk = Object.keys(c.taken);
+      L.push('- **Dano sofrido pelos jogadores:** ' + (tk.length ? tk.map(k => k + ' ' + c.taken[k]).join('; ') : 'nenhum') + ' (inimigos: ' + c.hitsE + ' acerto(s), ' + c.missE + ' erro(s))');
+      if (c.fallen.length) L.push('- **Derrotados:** ' + c.fallen.join(', '));
+      if (c.zero.size) L.push('- **Chegaram a 0 de Vida:** ' + [...c.zero].join(', '));
+      if (c.styles.length) L.push('- **Sucessos com estilo:** ' + c.styles.join('; '));
+    });
+    L.push('');
+    L.push('## Testes, Destino e recursos');
+    L.push('- **Sucessos com estilo (testes):** ' + (stat.styles.length ? stat.styles.join('; ') : 'nenhum'));
+    L.push('- **Falhas (testes com dificuldade):** ' + (stat.fails.length ? stat.fails.join('; ') : 'nenhuma'));
+    const dk = Object.keys(stat.destiny);
+    L.push('- **Pontos de Destino gastos:** ' + (dk.length ? dk.map(k => k + ' ' + stat.destiny[k]).join('; ') : 'nenhum'));
+    L.push('- **Manobras:** ' + stat.manOk + ' com sucesso, ' + stat.manFail + ' falharam');
+    const rk = Object.keys(stat.resLost);
+    L.push('- **Recursos perdidos:** ' + (rk.length ? rk.map(k => k + ' (' + Object.keys(stat.resLost[k]).map(r => r + ' ' + stat.resLost[k][r]).join(', ') + ')').join('; ') : 'nenhum'));
+    const hk = Object.keys(stat.hurt);
+    if (hk.length) L.push('- **Dano registrado nas fichas:** ' + hk.map(k => k + ' ' + stat.hurt[k]).join('; '));
+    const fk = Object.keys(stat.fx);
+    if (fk.length) L.push('- **Efeitos de clima:** ' + fk.map(k => k + ' ×' + stat.fx[k]).join(', '));
+    L.push('');
+    L.push('## Fichas ao fim da sessão');
+    const rows = Object.keys(accounts || {}).map(k => accounts[k]).filter(a => a && parts.has(a.nick));
+    if (!rows.length) L.push('Nenhuma ficha de participante encontrada.');
+    else {
+      L.push('| Jogador | Personagem | Vida | Sanidade | RD | Destino | Rank |');
+      L.push('| --- | --- | --- | --- | --- | --- | --- |');
+      rows.forEach(a => { const d = a.sheet || {}; L.push('| ' + a.nick + ' | ' + (d['c-nome'] || '—') + ' | ' + (d['c-hp'] || '?') + '/' + (d['c-mhp'] || '?') + ' | ' + (d['c-san'] || '?') + '/' + (d['c-msan'] || '?') + ' | ' + (d['c-rd'] || 0) + ' | ' + (d['c-dest'] || 0) + ' | ' + String(d['c-rank'] || '—').replace(/\s*\(.*\)/, '') + ' |'); });
+    }
+    L.push('');
+    L.push('## Anotações do Mestre');
+    L.push(String(gmNotes || '').trim() || 'Sem anotações.');
+    L.push('');
+    L.push('_Resumo montado automaticamente a partir do histórico; as anotações pessoais dos jogadores não entram._');
+    return L.join('\n');
+  }
+
+  // ---------- histórico completo em HTML (com imagens, abre offline) ----------
+  function cleanHtml(html) {
+    const doc = new DOMParser().parseFromString('<div>' + String(html || '') + '</div>', 'text/html');
+    doc.querySelectorAll('script,iframe,object,embed,style,link,meta,form,base').forEach(e => e.remove());
+    doc.body.querySelectorAll('*').forEach(el => {
+      [...el.attributes].forEach(a => {
+        const n = a.name.toLowerCase(), v = a.value.trim().toLowerCase();
+        if (n.indexOf('on') === 0 || ((n === 'href' || n === 'xlink:href') && v.indexOf('javascript:') === 0) || (n === 'src' && v.indexOf('data:image/') !== 0)) el.removeAttribute(a.name);
+      });
+    });
+    return doc.body.firstChild ? doc.body.firstChild.innerHTML : '';
+  }
+  function buildHtml(sess, msgs, summary) {
+    const rows = msgs.filter(m => m.kind !== 'event').map(m => {
+      const time = new Date(m.ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const img = (m.img && String(m.img).indexOf('data:image/') === 0) ? '<img src="' + esc(m.img) + '" alt="">' : '';
+      if (m.kind === 'sys') return '<div class="m sys"><span class="t">' + time + '</span> ' + cleanHtml(m.text) + '</div>';
+      if (m.kind === 'npc') return '<div class="m npc"><span class="t">' + time + '</span> <b>' + esc(m.sender) + '</b>' + img + '<div>' + cleanHtml(m.text) + '</div>' + ((m.opts && m.opts.length) ? '<div class="o">Opções: ' + m.opts.map(o => esc(String(o).split('|')[0])).join(' · ') + '</div>' : '') + '</div>';
+      if (m.kind === 'whisper') return '<div class="m wh"><span class="t">' + time + '</span> <b>🤫 ' + esc(m.sender) + '</b><div>' + esc(plain(m.text)) + '</div></div>';
+      return '<div class="m pl"><span class="t">' + time + '</span> <b>' + esc(m.sender) + '</b>' + img + '<div>' + esc(plain(m.text)).replace(/\n/g, '<br>') + '</div></div>';
+    }).join('\n');
+    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Histórico — ' + esc(fmtDate(sess.start)) + '</title><style>' +
+      'body{background:#09090b;color:#e4e4e7;font-family:Georgia,serif;max-width:760px;margin:0 auto;padding:16px;line-height:1.5}h1{font-size:1.3rem}.m{border-bottom:1px solid #27272a;padding:8px 2px}.t{color:#71717a;font-size:.75rem;margin-right:6px}' +
+      '.sys{color:#a1a1aa;font-size:.88rem}.npc{background:#111113}.wh{color:#c4b5fd;font-style:italic}.o{color:#a1a1aa;font-size:.85rem}img{display:block;max-width:100%;max-height:340px;border-radius:6px;margin:6px 0}details{margin:12px 0}pre{white-space:pre-wrap;background:#050505;border:1px solid #27272a;padding:10px;border-radius:6px}' +
+      '</style></head><body><h1>Histórico da sessão — ' + esc(fmtDate(sess.start)) + '</h1><details><summary>Resumo</summary><pre>' + esc(summary || '') + '</pre></details>' + rows + '</body></html>';
+  }
+
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/plain;charset=utf-8' }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  const stamp = s => new Date(s.start).toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  const accounts = () => (window.accSnapshot ? window.accSnapshot() : {});
+  const gmNotes = () => localStorage.getItem('ss_gm_secret_notes') || '';
+
+  // ---------- telas ----------
+  function closeModal() { const m = $('sess-modal'); if (m) m.remove(); }
+  async function showSession(sid) {
+    const s = (await getAll('sessions')).find(x => x.id === sid); if (!s) return;
+    const msgs = await msgsOf(sid);
+    const summary = s.summary || buildSummary(s, msgs, accounts(), gmNotes());
+    closeModal();
+    const m = document.createElement('div'); m.id = 'sess-modal';
+    m.innerHTML = '<div class="box"><div class="sec-title">Resumo da sessão</div><pre></pre>' +
+      '<div style="display:flex; gap:6px; flex-wrap:wrap;"><button type="button" class="sec" id="sm-md" style="flex:1;">📝 Baixar resumo (.md)</button><button type="button" class="sec" id="sm-html" style="flex:1;">💬 Baixar histórico (.html)</button><button type="button" id="sm-close" style="flex:1; background:#f4f4f5; color:#09090b;">Fechar</button></div></div>';
+    document.body.appendChild(m);
+    m.querySelector('pre').textContent = summary;
+    m.addEventListener('click', e => { if (e.target === m) closeModal(); });
+    $('sm-close').onclick = closeModal;
+    $('sm-md').onclick = () => download('resumo-sessao-' + stamp(s) + '.md', summary, 'text/markdown;charset=utf-8');
+    $('sm-html').onclick = () => download('historico-sessao-' + stamp(s) + '.html', buildHtml(s, msgs, summary), 'text/html;charset=utf-8');
+  }
+  window.sessShow = showSession;
+
+  window.sessEnd = async function() {
+    if (!gm()) return;
+    if (!confirm('Encerrar a sessão e gerar o resumo? As próximas mensagens começam uma nova sessão.')) return;
+    if (typeof pushMsg === 'function') pushMsg({ id: 'end' + Date.now(), kind: 'sys', text: '🏁 <b>A sessão foi encerrada pelo Mestre.</b>' }, true);
+    await chain;
+    let s;
+    try { s = await ensure(); } catch (e) { return alert('Não foi possível acessar o armazenamento deste navegador.'); }
+    const msgs = await msgsOf(s.id);
+    s.end = Date.now();
+    s.summary = buildSummary(s, msgs, accounts(), gmNotes());
+    s.count = msgs.filter(m => m.kind !== 'event').length;
+    await put('sessions', s);
+    localStorage.removeItem('ss_cur_session'); curP = null;
+    await sessRender();
+    showSession(s.id);
+  };
+
+  window.sessRender = async function() {
+    const cur = $('sess-current'), list = $('sess-list'); if (!cur || !list) return;
+    let sessions = [];
+    try { sessions = await getAll('sessions'); } catch (e) { cur.textContent = '⚠️ Este navegador não permite guardar o histórico (modo privado?).'; return; }
+    sessions.sort((a, b) => b.start - a.start);
+    const open = sessions.find(s => !s.end);
+    if (open) { const n = (await msgsOf(open.id)).filter(m => m.kind !== 'event').length; cur.textContent = 'Sessão em andamento desde ' + fmtDate(open.start) + ' · ' + n + ' mensagens guardadas' + (storageError ? ' · ⚠️ falha ao gravar (armazenamento cheio?)' : ''); }
+    else cur.textContent = 'Nenhuma sessão em andamento. A próxima mensagem do chat inicia uma nova.';
+    list.innerHTML = sessions.filter(s => s.end).map(s =>
+      '<div class="list-item" style="flex-direction:column; align-items:stretch; gap:6px;">' +
+        '<div><b>' + esc(fmtDate(s.start)) + '</b> <small style="color:#a1a1aa;">· ' + fmtDur(s.end - s.start) + ' · ' + (s.count || 0) + ' msgs</small></div>' +
+        '<div style="display:flex; gap:6px;"><button class="sec" style="flex:1; font-size:0.72rem;" onclick="sessShow(' + s.id + ')">📝 Resumo / histórico</button><button class="sec" style="font-size:0.72rem; color:#ef4444;" onclick="sessDelete(' + s.id + ')">🗑️</button></div>' +
+      '</div>').join('') || '<div style="font-size:0.8rem; color:#71717a;">Nenhuma sessão encerrada ainda.</div>';
+  };
+  window.sessDelete = async function(id) { if (!confirm('Apagar esta sessão e o histórico dela?')) return; await delSession(id); sessRender(); };
+
+  // ---------- backup / restauração da campanha ----------
+  async function backupJson() {
+    await chain;
+    if (window.accFlush) window.accFlush();
+    const sessions = await getAll('sessions');
+    const out = [];
+    for (const s of sessions) out.push(Object.assign({}, s, { msgs: await msgsOf(s.id) }));
+    return JSON.stringify({ app: 'shadow-slave-rpg', version: 1, exportedAt: Date.now(), accounts: accounts(), combat: localStorage.getItem('ss_combat_v1'), gmNotes: gmNotes(), sessions: out });
+  }
+  window.sessBackupJson = backupJson;
+  window.sessBackup = async function() { download('campanha-backup-' + new Date().toISOString().slice(0, 10) + '.json', await backupJson(), 'application/json'); };
+  async function restoreText(text) {
+    let o; try { o = JSON.parse(text); } catch (e) { return alert('Arquivo inválido.'); }
+    if (!o || o.app !== 'shadow-slave-rpg' || !Array.isArray(o.sessions)) return alert('Esse arquivo não é um backup desta campanha.');
+    if (!confirm('Restaurar o backup? Isto SUBSTITUI as contas, o combate, as suas notas e as sessões salvas neste navegador.')) return;
+    await clearAll();
+    for (const s of o.sessions) { const msgs = s.msgs || []; const sess = Object.assign({}, s); delete sess.msgs; await put('sessions', sess); for (const m of msgs) await put('msgs', m); }
+    localStorage.setItem('ss_accounts_v1', JSON.stringify(o.accounts || {}));
+    if (o.combat) localStorage.setItem('ss_combat_v1', o.combat); else localStorage.removeItem('ss_combat_v1');
+    localStorage.setItem('ss_gm_secret_notes', o.gmNotes || '');
+    localStorage.removeItem('ss_cur_session');
+    alert('Backup restaurado. A página vai recarregar.');
+    location.reload();
+  }
+  window.sessRestoreText = restoreText;
+  const rf = $('sess-restore');
+  if (rf) rf.addEventListener('change', () => { const f = rf.files && rf.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => restoreText(String(r.result)); r.readAsText(f); rf.value = ''; });
+
+  // expostos para teste/uso
+  window.sessBuild = async function(id) { const s = (await getAll('sessions')).find(x => x.id === id); const msgs = await msgsOf(id); const sum = buildSummary(s, msgs, accounts(), gmNotes()); return { summary: sum, html: buildHtml(s, msgs, sum), msgs: msgs }; };
+  window.sessList = () => getAll('sessions');
+})();
+</script>
+
+<script>
+// ===================== GANCHOS: toda mensagem exibida passa por aqui =====================
+(function() {
+  const origRender = window.renderMsg;
+  window.renderMsg = function(m) {
+    try { if (window.sessRecord) window.sessRecord(m); } catch (e) {}
+    try { if (window.notifyMsg) window.notifyMsg(m); } catch (e) {}
+    return origRender.apply(this, arguments);
+  };
+  const origEdit = window.applyEdit;
+  window.applyEdit = function(id, txt) {
+    try { if (window.sessEdit) window.sessEdit(id, txt); } catch (e) {}
+    return origEdit.apply(this, arguments);
+  };
 })();
 </script>
 <!-- MÓDULO: LEITOR DO LIVRO PDF INTEGRAL DENTRO DO APP -->
